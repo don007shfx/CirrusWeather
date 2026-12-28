@@ -1,0 +1,613 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronRight,
+  Cloud,
+  CloudDrizzle,
+  CloudRain,
+  Cloudy,
+  Droplets,
+  Eye,
+  Flower2,
+  Gauge,
+  Layers,
+  Leaf,
+  Minus,
+  Snowflake,
+  Sparkles,
+  SunMedium,
+  Target,
+  Thermometer,
+  TriangleAlert,
+  Wind,
+} from 'lucide-react';
+import type { ForecastData, Units } from '../lib/api';
+import { ALERT_COLOUR_HEX, ALERT_SYSTEM_LABEL } from '../lib/alerts';
+import type { Extras } from '../lib/extras';
+import { accuracyColor, aqiRating, pollenRating } from '../lib/extras';
+import type { ForecastModel } from '../lib/models';
+import {
+  ceilingText,
+  precipRateText,
+  pressureText,
+  pressureUnitLabel,
+  snowDepthText,
+  tempText,
+  tempUnitLabel,
+  visibilityText,
+  windText,
+  windUnitLabel,
+} from '../lib/units';
+import { formatDayLabel, formatHourLabel, uvLabel, weatherInfo, windDirection, type TimeFormat } from '../lib/weather';
+import { Hero } from './Hero';
+import { WeatherIcon } from './WeatherIcon';
+
+interface NowViewProps {
+  data: ForecastData;
+  model: ForecastModel;
+  units: Units;
+  extras: Extras;
+  onOpenModel: () => void;
+  refreshing: boolean;
+  timeFormat: TimeFormat;
+  onToggleTimeFormat: () => void;
+  simple: boolean;
+}
+
+type Trend = 'up' | 'down' | 'flat';
+
+/** How far the hourly strip can move back or forward from the current hour. */
+const HOUR_MAX_OFFSET = 72;
+
+/** Width of one strip cell plus the gap, in pixels. */
+function stripStep(element: HTMLDivElement): number {
+  const first = element.children[0] as HTMLElement | undefined;
+  const second = element.children[1] as HTMLElement | undefined;
+  if (first && second) {
+    const width = second.offsetLeft - first.offsetLeft;
+    if (width > 0) return width;
+  }
+  return 72;
+}
+
+function numberOrDash(value: number | null | undefined, digits = 0): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '–';
+  return digits > 0 ? value.toFixed(digits) : String(Math.round(value));
+}
+
+function trendOf(current: number | null | undefined, earlier: number | null | undefined, threshold: number): Trend {
+  if (
+    typeof current !== 'number' ||
+    !Number.isFinite(current) ||
+    typeof earlier !== 'number' ||
+    !Number.isFinite(earlier)
+  ) {
+    return 'flat';
+  }
+  const delta = current - earlier;
+  if (delta > threshold) return 'up';
+  if (delta < -threshold) return 'down';
+  return 'flat';
+}
+
+function trendWord(trend: Trend): string {
+  if (trend === 'up') return 'Rising';
+  if (trend === 'down') return 'Falling';
+  return 'Steady';
+}
+
+function dewPointLabel(celsius: number | null | undefined): string {
+  if (typeof celsius !== 'number' || !Number.isFinite(celsius)) return 'Unavailable';
+  if (celsius <= 10) return 'Dry air';
+  if (celsius <= 15) return 'Comfortable';
+  if (celsius <= 20) return 'Slightly humid';
+  if (celsius <= 24) return 'Humid';
+  return 'Very humid';
+}
+
+function visibilityLabel(meters: number | null | undefined): string {
+  if (typeof meters !== 'number' || !Number.isFinite(meters)) return 'Unavailable';
+  if (meters >= 16000) return 'Excellent visibility';
+  if (meters >= 8000) return 'Good visibility';
+  if (meters >= 4000) return 'Moderate visibility';
+  if (meters >= 1000) return 'Poor visibility';
+  return 'Very poor visibility';
+}
+
+function TrendIcon({ trend }: { trend: Trend }) {
+  if (trend === 'up') return <ArrowUp className="trend-icon trend-up" size={15} strokeWidth={2.6} aria-label="rising" />;
+  if (trend === 'down') return <ArrowDown className="trend-icon trend-down" size={15} strokeWidth={2.6} aria-label="falling" />;
+  return <Minus className="trend-icon trend-flat" size={15} strokeWidth={2.6} aria-label="steady" />;
+}
+
+interface StatItem {
+  icon: typeof Wind;
+  label: string;
+  value: ReactNode;
+  sub: ReactNode;
+  tint: string;
+  valueClass?: string;
+  /** Extra card class, used to shade the weather alert tile. */
+  cardClass?: string;
+}
+
+/** Cloud ceiling at the nearest airport that reports cloud layers. */
+function cloudCeilingStat(ceiling: Extras['ceiling'], units: Units): StatItem {
+  if (!ceiling) {
+    return {
+      icon: Cloudy,
+      label: 'Cloud ceiling',
+      value: '–',
+      sub: 'Nearest airport report',
+      tint: '#cbd8e8',
+    };
+  }
+  const hasCeiling = ceiling.ceilingM != null;
+  return {
+    icon: Cloudy,
+    label: 'Cloud ceiling',
+    value: hasCeiling ? ceilingText(ceiling.ceilingM, units) : 'No ceiling',
+    valueClass: hasCeiling ? undefined : 'stat-value--phrase',
+    sub: `${ceiling.sky} · ${ceiling.stationId} ${Math.round(ceiling.distanceKm)} km`,
+    tint: '#cbd8e8',
+  };
+}
+
+/** Highest active weather alert, shaded by stage colour for the place's alert system. */
+function weatherAlertStat(info: Extras['alerts']): StatItem {
+  const icon = TriangleAlert;
+  if (!info) {
+    return {
+      icon,
+      label: 'Weather alerts',
+      value: '–',
+      valueClass: 'stat-value--alert',
+      sub: 'Unavailable',
+      tint: '#ffb07a',
+    };
+  }
+  if (!info.system) {
+    return {
+      icon,
+      label: 'Weather alerts',
+      value: 'Not covered',
+      valueClass: 'stat-value--alert',
+      sub: 'Canada and US only',
+      tint: '#96a5ba',
+    };
+  }
+  const system = ALERT_SYSTEM_LABEL[info.system];
+  const top = info.top;
+  if (!top) {
+    return {
+      icon,
+      label: 'Weather alerts',
+      value: 'None',
+      valueClass: 'stat-value--alert',
+      sub: `No active alerts · ${system}`,
+      tint: '#8fe3c8',
+    };
+  }
+  const count = info.alerts.length;
+  const more = count > 1 ? ` +${count - 1} more` : '';
+  const detail = top.impact
+    ? `${system} · ${top.impact} impact`
+    : `${system} · ${count} alert${count === 1 ? '' : 's'}`;
+  return {
+    icon,
+    label: 'Weather alerts',
+    value: top.levelLabel,
+    valueClass: 'stat-value--alert',
+    cardClass: `stat-card--alert tone-${top.colour}`,
+    tint: ALERT_COLOUR_HEX[top.colour],
+    sub: (
+      <>
+        <span>{top.title}{more}</span>
+        <span className="stat-sub-tiny">{detail}</span>
+      </>
+    ),
+  };
+}
+
+export function NowView({
+  data,
+  model,
+  units,
+  extras,
+  onOpenModel,
+  refreshing,
+  timeFormat,
+  onToggleTimeFormat,
+  simple,
+}: NowViewProps) {
+  // First visible hour relative to the current hour (0 = Today).
+  const [hourOffset, setHourOffset] = useState(0);
+  const [atStart, setAtStart] = useState(false);
+  const [atEnd, setAtEnd] = useState(false);
+  const hourStripRef = useRef<HTMLDivElement>(null);
+  const scrollFrameRef = useRef(0);
+
+  const { hourly } = data;
+  const current = Math.min(data.currentHourIndex, hourly.time.length - 1);
+  const firstIndex = Math.max(0, current - HOUR_MAX_OFFSET);
+  const lastIndex = Math.min(hourly.time.length - 1, current + HOUR_MAX_OFFSET);
+  const baseIndex = Math.max(0, current - firstIndex);
+  const minOffset = firstIndex - current;
+  const maxOffset = lastIndex - current;
+
+  const dailyByDate = new Map<string, { high: number | null; low: number | null }>();
+  data.daily.time.forEach((date, index) => {
+    const high = data.daily.temperature_2m_max[index];
+    const low = data.daily.temperature_2m_min[index];
+    dailyByDate.set(date, {
+      high: typeof high === 'number' && Number.isFinite(high) ? high : null,
+      low: typeof low === 'number' && Number.isFinite(low) ? low : null,
+    });
+  });
+
+  const strip = Array.from({ length: Math.max(0, lastIndex - firstIndex + 1) }, (_, offset) => {
+    const i = firstIndex + offset;
+    const time = hourly.time[i] ?? '';
+    const date = time.slice(0, 10);
+    const day = dailyByDate.get(date);
+    const temp = hourly.temperature_2m[i] ?? null;
+    return {
+      i,
+      time,
+      date,
+      code: hourly.weather_code[i] ?? 3,
+      isDay: hourly.is_day[i] === 1,
+      temp,
+      precip: hourly.precipitation_probability[i] ?? 0,
+      high: day?.high ?? temp,
+      low: day?.low ?? temp,
+      showDay: offset === 0 || time.slice(11, 16) === '00:00',
+    };
+  });
+
+  // Start with the current hour at the left edge when the place changes.
+  useLayoutEffect(() => {
+    const element = hourStripRef.current;
+    if (!element) return;
+    element.scrollLeft = baseIndex * stripStep(element);
+    setHourOffset(0);
+  }, [data.place.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Track the scroll position so the Past / Today / Future buttons follow a swipe.
+  useEffect(() => {
+    const element = hourStripRef.current;
+    if (!element) return;
+    const update = () => {
+      scrollFrameRef.current = 0;
+      const step = stripStep(element);
+      const max = Math.max(0, element.scrollWidth - element.clientWidth);
+      const index = Math.round(element.scrollLeft / step);
+      setHourOffset(Math.min(maxOffset, Math.max(minOffset, index - baseIndex)));
+      setAtStart(element.scrollLeft <= 4);
+      setAtEnd(max <= 0 || element.scrollLeft >= max - 4);
+    };
+    const onScroll = () => {
+      if (scrollFrameRef.current) return;
+      scrollFrameRef.current = window.requestAnimationFrame(update);
+    };
+    update();
+    element.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      element.removeEventListener('scroll', onScroll);
+      if (scrollFrameRef.current) window.cancelAnimationFrame(scrollFrameRef.current);
+    };
+  }, [baseIndex, minOffset, maxOffset, data.place.id]);
+
+  const scrollToOffset = (nextOffset: number) => {
+    const element = hourStripRef.current;
+    if (!element) return;
+    const step = stripStep(element);
+    const max = Math.max(0, element.scrollWidth - element.clientWidth);
+    const left = Math.max(0, Math.min(max, (baseIndex + nextOffset) * step));
+    element.scrollTo({ left, behavior: 'smooth' });
+  };
+
+  const current24MaxRain = (() => {
+    const values = hourly.precipitation_probability
+      .slice(current, current + 24)
+      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+    return values.length ? Math.max(...values) : null;
+  })();
+
+  const windSpeed = hourly.wind_speed_10m[current];
+  const windDir = hourly.wind_direction_10m[current];
+  const gusts = hourly.wind_gusts_10m[current];
+  const humidity = hourly.relative_humidity_2m[current];
+  const humidityEarlier = hourly.relative_humidity_2m[current - 3];
+  const uv = hourly.uv_index[current];
+  const pressure = hourly.pressure_msl[current];
+  const pressureEarlier = hourly.pressure_msl[current - 3];
+  const clouds = hourly.cloud_cover[current];
+  const snowDepth = hourly.snow_depth?.[current];
+  const dewPoint = hourly.dew_point_2m?.[current];
+  const visibility = hourly.visibility?.[current];
+  const precipRate = hourly.precipitation?.[current];
+  const snowfall = hourly.snowfall?.[current];
+  const snowRateMm = typeof snowfall === 'number' && Number.isFinite(snowfall) ? snowfall * 10 : null;
+
+  const humidityTrend = trendOf(humidity, humidityEarlier, 1);
+  const pressureTrend = trendOf(pressure, pressureEarlier, 0.5);
+
+  const air = extras.air;
+  const aurora = extras.aurora;
+  const accuracy = extras.accuracy;
+  const accuracy24 = accuracy && accuracy.last24 != null ? `${accuracy.last24}%` : '–';
+  const accuracy7 = accuracy && accuracy.last7 != null ? `${accuracy.last7}%` : '–';
+  const accuracy24Color = accuracyColor(accuracy?.last24);
+  const accuracy7Color = accuracyColor(accuracy?.last7);
+  const pollen = air?.pollen ?? null;
+  const hasSnow = typeof snowDepth === 'number' && Number.isFinite(snowDepth) && snowDepth > 0.005;
+
+  const stats: StatItem[] = [
+    {
+      icon: Wind,
+      label: 'Wind',
+      value: `${windText(windSpeed, units)} ${windUnitLabel(units)}`,
+      sub: `${windDirection(windDir)} · Gusts ${windText(gusts, units)} ${windUnitLabel(units)}`,
+      tint: '#8fd8ff',
+    },
+    {
+      icon: Droplets,
+      label: 'Humidity',
+      value: (
+        <>
+          {typeof humidity === 'number' ? `${Math.round(humidity)}%` : '–'}
+          <TrendIcon trend={humidityTrend} />
+        </>
+      ),
+      sub: `${trendWord(humidityTrend)} · last 3 h`,
+      tint: '#7cc4ff',
+    },
+    {
+      icon: Thermometer,
+      label: 'Dew point',
+      value: `${tempText(dewPoint, units)}°`,
+      sub: `${dewPointLabel(dewPoint)} · right now`,
+      tint: '#7fe0c4',
+    },
+    {
+      icon: CloudRain,
+      label: 'Rain chance',
+      value: `${numberOrDash(current24MaxRain)}%`,
+      sub: 'Highest in next 24 h',
+      tint: '#93d8fb',
+    },
+    {
+      icon: CloudDrizzle,
+      label: 'Precipitation',
+      value: precipRateText(precipRate, units),
+      sub: `Snow ${precipRateText(snowRateMm, units)}`,
+      tint: '#7cc9f5',
+    },
+    {
+      icon: Cloud,
+      label: 'Cloud cover',
+      value: `${numberOrDash(clouds)}%`,
+      sub: 'Right now',
+      tint: '#cbd8e8',
+    },
+    {
+      icon: SunMedium,
+      label: 'UV index',
+      value: numberOrDash(uv, 1),
+      sub: uvLabel(uv),
+      tint: '#ffd071',
+    },
+    {
+      icon: Eye,
+      label: 'Visibility',
+      value: visibilityText(visibility, units),
+      sub: visibilityLabel(visibility),
+      tint: '#a8d4ff',
+    },
+    {
+      icon: Gauge,
+      label: 'Pressure',
+      value: (
+        <>
+          {pressureText(pressure, units)}
+          <TrendIcon trend={pressureTrend} />
+        </>
+      ),
+      sub: `${pressureUnitLabel(units)} · ${trendWord(pressureTrend).toLowerCase()}`,
+      tint: '#c0b4ff',
+    },
+    {
+      icon: Leaf,
+      label: 'Air quality',
+      value: air && air.usAqi != null ? String(air.usAqi) : '–',
+      sub: air && air.usAqi != null ? `US AQI · ${aqiRating(air.usAqi)}` : 'US AQI · unavailable',
+      tint: '#9be08a',
+    },
+    {
+      icon: Flower2,
+      label: 'Pollen',
+      value: numberOrDash(pollen),
+      sub: pollen != null ? `${pollenRating(pollen)} · grains/m³` : 'Not available here',
+      tint: '#ffb7d5',
+    },
+    {
+      icon: Snowflake,
+      label: 'Estimated snow pack',
+      value: snowDepthText(snowDepth, units),
+      sub: typeof snowDepth === 'number' && Number.isFinite(snowDepth)
+        ? hasSnow
+          ? 'Model snow depth'
+          : 'No snow on ground'
+        : 'Unavailable',
+      tint: '#bfe6ff',
+    },
+    {
+      icon: Sparkles,
+      label: 'Aurora forecast',
+      value: aurora ? `Kp ${aurora.forecastKp.toFixed(1)}` : '–',
+      sub: aurora ? `${aurora.activity} · ${aurora.chance}` : 'Unavailable',
+      tint: '#b49cff',
+    },
+    cloudCeilingStat(extras.ceiling, units),
+    weatherAlertStat(extras.alerts),
+    {
+      icon: Target,
+      label: 'Model accuracy',
+      value: (
+        <>
+          <span className="stat-model-name">{model.name}</span>
+          <span>{accuracy24}</span>
+        </>
+      ),
+      valueClass: 'stat-value--model',
+      sub: (
+        <>
+          <span>Accuracy over last 24 h</span>
+          <span className="stat-sub-tiny">{accuracy7} accuracy over last 7 days</span>
+        </>
+      ),
+      tint: '#ffc56e',
+    },
+  ];
+
+  return (
+    <div className="tab-view now-view">
+      <Hero
+        data={data}
+        units={units}
+        lastYear={extras.lastYear}
+        records={extras.records}
+        timeFormat={timeFormat}
+        onToggleTimeFormat={onToggleTimeFormat}
+        simple={simple}
+      />
+
+      <section className="panel hourly-panel">
+        <div className="hourly-head">
+          <h2>72 hours</h2>
+          <div className="hour-range" role="group" aria-label="72 hour forecast range">
+            <button
+              type="button"
+              className={hourOffset < 0 ? 'is-active' : ''}
+              aria-pressed={hourOffset < 0}
+              disabled={atStart || hourOffset <= minOffset}
+              onClick={() => scrollToOffset(Math.max(minOffset, hourOffset - 1))}
+              aria-label="Past: one hour back"
+            >
+              Past
+            </button>
+            <button
+              type="button"
+              className={hourOffset === 0 ? 'is-active' : ''}
+              aria-pressed={hourOffset === 0}
+              onClick={() => scrollToOffset(0)}
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              className={hourOffset > 0 ? 'is-active' : ''}
+              aria-pressed={hourOffset > 0}
+              disabled={atEnd || hourOffset >= maxOffset}
+              onClick={() => scrollToOffset(Math.min(maxOffset, hourOffset + 1))}
+              aria-label="Future: one hour forward"
+            >
+              Future
+            </button>
+          </div>
+          <span className="tiny-tag">{tempUnitLabel(units)}</span>
+        </div>
+        <p className="hourly-sub">Hour by hour with daily high and low</p>
+        <div className="hour-strip" role="list" aria-label="72 hour forecast" ref={hourStripRef}>
+          {strip.map((item) => {
+            const info = weatherInfo(item.code);
+            const isNow = item.i === current;
+            return (
+              <div
+                className={`strip-item ${isNow ? 'is-now' : ''} ${item.i < current ? 'is-past' : ''}`}
+                key={item.i}
+                role="listitem"
+                aria-label={`${formatDayLabel(item.date, data.localDate)} ${formatHourLabel(item.time, timeFormat)}: ${info.label}, ${tempText(item.temp, units)} degrees, high ${tempText(item.high, units)} degrees, low ${tempText(item.low, units)} degrees, rain chance ${Math.round(item.precip)} percent`}
+              >
+                <span className="strip-day">{item.showDay ? formatDayLabel(item.date, data.localDate) : ''}</span>
+                <span className="strip-time">{isNow ? 'Now' : formatHourLabel(item.time, timeFormat)}</span>
+                <WeatherIcon symbol={info.symbol} isDay={item.isDay} size={38} />
+                <span className="strip-temp">{tempText(item.temp, units)}°</span>
+                <span className="strip-hilo">
+                  <small>H</small>
+                  {tempText(item.high, units)}° <small>L</small>
+                  {tempText(item.low, units)}°
+                </span>
+                <span className={`strip-rain ${item.precip >= 5 ? '' : 'is-empty'}`}>
+                  <Droplets size={11} />
+                  {item.precip >= 5 ? `${Math.round(item.precip)}%` : '—'}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+      </section>
+
+      <button className="model-row" onClick={onOpenModel}>
+        <span className="model-row-icon">
+          <Layers size={19} />
+        </span>
+        <span className="model-row-text">
+          <small>Forecast model</small>
+          <span className="model-row-head">
+            <strong>
+              {model.name}
+              {refreshing && <i className="inline-spinner" aria-label="Updating forecast" />}
+            </strong>
+            <span
+              className="forecast-model-tally model-row-tally"
+              aria-label={`Accuracy over last 24 hours ${accuracy24}, over last 7 days ${accuracy7}`}
+            >
+              <span>
+                24 h <b style={{ color: accuracy24Color }}>{accuracy24}</b>
+              </span>
+              <span>
+                7 days <b style={{ color: accuracy7Color }}>{accuracy7}</b>
+              </span>
+            </span>
+          </span>
+        </span>
+        <span className="model-row-meta">
+          <span className="tiny-tag">{model.coverage}</span>
+          <span className="change-label">
+            Change <ChevronRight size={15} />
+          </span>
+        </span>
+      </button>
+
+      <section className="conditions-section">
+        <div className="section-heading">
+          <h2>Conditions</h2>
+          <p>Right now</p>
+        </div>
+        <div className="stat-grid">
+          {stats.map((stat) => {
+            const Icon = stat.icon;
+            return (
+              <div className={stat.cardClass ? `stat-card ${stat.cardClass}` : 'stat-card'} key={stat.label}>
+                <span className="stat-icon" style={{ color: stat.tint, background: `${stat.tint}1c` }}>
+                  <Icon size={17} />
+                </span>
+                <span className="stat-label">{stat.label}</span>
+                <strong className={`stat-value ${stat.valueClass ?? ''}`}>{stat.value}</strong>
+                <span className="stat-sub">{stat.sub}</span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <p className="data-credit">
+        Forecast, air quality &amp; history from Open-Meteo · Aurora from NOAA SWPC · Alerts from NWS &amp; ECCC · Ceiling from airport METARs · Radar from RainViewer
+      </p>
+    </div>
+  );
+}

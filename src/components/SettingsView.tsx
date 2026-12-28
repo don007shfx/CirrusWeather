@@ -1,0 +1,337 @@
+import { useEffect } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import type { ThemePreference, UnitPreference } from '../lib/storage';
+
+interface SettingsViewProps {
+  theme: ThemePreference;
+  onThemeChange: (theme: ThemePreference) => void;
+  units: UnitPreference;
+  onUnitsChange: (units: UnitPreference) => void;
+  onClose: () => void;
+}
+
+export const APP_VERSION = '1.10.1';
+export const APP_RELEASE_DATE = 'December 28, 2026';
+
+const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
+  { value: 'light', label: 'Light' },
+  { value: 'auto', label: 'Auto' },
+  { value: 'dark', label: 'Dark' },
+];
+
+const UNIT_OPTIONS: Array<{ value: UnitPreference; label: string }> = [
+  { value: 'metric', label: 'Metric' },
+  { value: 'auto', label: 'Auto' },
+  { value: 'imperial', label: 'Imperial' },
+];
+
+interface CreditSource {
+  name: string;
+  href: string;
+  note: string;
+}
+
+const CREDITS: Array<{ section: string; sources: CreditSource[] }> = [
+  {
+    section: 'Now',
+    sources: [
+      {
+        name: 'Open-Meteo Forecast API',
+        href: 'https://open-meteo.com/',
+        note: 'current weather, hourly details, temperatures, wind, rain, UV, pressure, visibility, cloud cover, snow, sunrise and sunset, and moonrise and moonset.',
+      },
+      {
+        name: 'Open-Meteo Air Quality API',
+        href: 'https://open-meteo.com/en/docs/air-quality-api',
+        note: 'air quality (CAMS) and pollen.',
+      },
+      {
+        name: 'NOAA Space Weather Prediction Center',
+        href: 'https://www.swpc.noaa.gov/',
+        note: 'aurora forecast and planetary K-index.',
+      },
+      {
+        name: 'Open-Meteo Historical Weather API (ERA5)',
+        href: 'https://open-meteo.com/en/docs/historical-weather-api',
+        note: 'last year high and low, and record high and low.',
+      },
+      {
+        name: 'Open-Meteo Previous Runs API',
+        href: 'https://open-meteo.com/en/docs/previous-runs-api',
+        note: 'forecast model accuracy.',
+      },
+      {
+        name: 'National Weather Service API',
+        href: 'https://www.weather.gov/documentation/services-web-api',
+        note: 'United States weather alerts, station observations and cloud ceiling.',
+      },
+      {
+        name: 'Environment and Climate Change Canada, MSC GeoMet',
+        href: 'https://api.weather.gc.ca/',
+        note: 'Canadian weather alerts and SWOB station observations.',
+      },
+      {
+        name: 'metars.eu',
+        href: 'https://metars.eu/learn/api',
+        note: 'METAR reports for cloud ceiling and weather sensors outside the United States.',
+      },
+      {
+        name: 'OurAirports',
+        href: 'https://ourairports.com/data/',
+        note: 'airport list for the nearest cloud ceiling report.',
+      },
+      {
+        name: 'OpenStreetMap Overpass API',
+        href: 'https://overpass-api.de/',
+        note: 'nearby aerodromes for the weather sensor picker.',
+      },
+      {
+        name: 'Open-Meteo Geocoding API',
+        href: 'https://open-meteo.com/en/docs/geocoding-api',
+        note: 'place search.',
+      },
+      {
+        name: 'BigDataCloud',
+        href: 'https://www.bigdatacloud.com/',
+        note: 'reverse geocoding for the device location.',
+      },
+      {
+        name: 'ipwho.is',
+        href: 'https://ipwho.is/',
+        note: 'approximate location when device location is unavailable.',
+      },
+    ],
+  },
+  {
+    section: 'Forecast',
+    sources: [
+      {
+        name: 'Open-Meteo Forecast API',
+        href: 'https://open-meteo.com/',
+        note: 'hourly and 16-day forecasts and the forecast models (ECMWF, GFS, ICON, GEM, JMA, UKMO, Météo-France and more), with past days for Look back.',
+      },
+      {
+        name: 'Open-Meteo Seasonal Forecast API',
+        href: 'https://open-meteo.com/en/docs/seasonal-forecast-api',
+        note: 'Long-Range Outlook (ECMWF SEAS5 and EC46 with 50 ensemble members).',
+      },
+      {
+        name: 'Open-Meteo Historical Weather API (ERA5)',
+        href: 'https://open-meteo.com/en/docs/historical-weather-api',
+        note: 'Long-Range Outlook normals (last 10 years) and last year comparison.',
+      },
+      {
+        name: 'Open-Meteo Previous Runs API',
+        href: 'https://open-meteo.com/en/docs/previous-runs-api',
+        note: 'forecast accuracy beside the selected model.',
+      },
+    ],
+  },
+  {
+    section: 'Radar',
+    sources: [
+      {
+        name: 'RainViewer',
+        href: 'https://www.rainviewer.com/api.html',
+        note: 'precipitation radar tiles (RainViewer source) and infrared cloud frames when available.',
+      },
+      {
+        name: 'LibreWXR',
+        href: 'https://librewxr.net/',
+        note: 'precipitation radar tiles (LibreWXR source) and the infrared satellite cloud layer.',
+      },
+      {
+        name: 'Open-Meteo Forecast API',
+        href: 'https://open-meteo.com/',
+        note: 'live wind grid for the animated wind flow.',
+      },
+      {
+        name: 'Windy.com',
+        href: 'https://www.windy.com/',
+        note: 'embedded wind map (Windy.com view).',
+      },
+      {
+        name: 'NASA FIRMS',
+        href: 'https://firms.modaps.eosdis.nasa.gov/map/',
+        note: 'active fire and hot-smoke detections.',
+      },
+      {
+        name: 'FireSmoke Canada (BlueSky Canada, University of British Columbia)',
+        href: 'https://firesmoke.ca/forecasts/current/',
+        note: 'hourly smoke forecast.',
+      },
+      {
+        name: 'Esri ArcGIS',
+        href: 'https://www.arcgis.com/',
+        note: 'dark base map, satellite imagery and place labels.',
+      },
+      {
+        name: 'OpenStreetMap contributors',
+        href: 'https://www.openstreetmap.org/copyright',
+        note: 'map data used in the base map.',
+      },
+      {
+        name: 'Leaflet',
+        href: 'https://leafletjs.com/',
+        note: 'map library.',
+      },
+    ],
+  },
+  {
+    section: 'App',
+    sources: [
+      {
+        name: 'Lucide',
+        href: 'https://lucide.dev/',
+        note: 'interface icons.',
+      },
+      {
+        name: 'Fontsource',
+        href: 'https://fontsource.org/',
+        note: 'DM Sans and Instrument Serif fonts.',
+      },
+      {
+        name: 'React',
+        href: 'https://react.dev/',
+        note: 'app framework.',
+      },
+      {
+        name: 'Vite',
+        href: 'https://vite.dev/',
+        note: 'web build tool.',
+      },
+      {
+        name: 'Capacitor',
+        href: 'https://capacitorjs.com/',
+        note: 'Android app shell.',
+      },
+    ],
+  },
+];
+
+export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClose }: SettingsViewProps) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div className="settings-page" role="dialog" aria-modal="true" aria-label="Settings">
+      <div className="settings-head">
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="Back to weather">
+          <ArrowLeft size={19} />
+        </button>
+        <div>
+          <span className="eyebrow">Cirrus</span>
+          <h1>Settings</h1>
+        </div>
+      </div>
+
+      <div className="settings-body">
+        <section className="panel settings-group">
+          <h2>Appearance</h2>
+          <p className="settings-desc">Light, Auto (follows your device) or Dark.</p>
+          <div className="settings-seg" role="group" aria-label="Appearance">
+            {THEME_OPTIONS.map((option) => (
+              <button
+                type="button"
+                key={option.value}
+                className={theme === option.value ? 'is-active' : ''}
+                aria-pressed={theme === option.value}
+                onClick={() => onThemeChange(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="panel settings-group">
+          <h2>Units</h2>
+          <p className="settings-desc">Auto uses °F in the United States and °C elsewhere.</p>
+          <div className="settings-seg" role="group" aria-label="Units">
+            {UNIT_OPTIONS.map((option) => (
+              <button
+                type="button"
+                key={option.value}
+                className={units === option.value ? 'is-active' : ''}
+                aria-pressed={units === option.value}
+                onClick={() => onUnitsChange(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="panel settings-group">
+          <h2>About</h2>
+          <h3 className="about-title">Cirrus Weather</h3>
+          <dl className="about-list">
+            <div className="about-row">
+              <dt>Author:</dt>
+              <dd>Don Abraham, vibe coded</dd>
+            </div>
+            <div className="about-row">
+              <dt>Version:</dt>
+              <dd>{APP_VERSION}</dd>
+            </div>
+            <div className="about-row">
+              <dt>Website:</dt>
+              <dd>
+                <a href="https://cirrusweather.360now.uk" target="_blank" rel="noreferrer">
+                  https://cirrusweather.360now.uk
+                </a>
+              </dd>
+            </div>
+            <div className="about-row">
+              <dt>GitHub:</dt>
+              <dd>
+                <a href="https://GitHub.com/don007shfx/" target="_blank" rel="noreferrer">
+                  https://GitHub.com/don007shfx/
+                </a>
+              </dd>
+            </div>
+            <div className="about-row">
+              <dt>Release Date:</dt>
+              <dd>{APP_RELEASE_DATE}</dd>
+            </div>
+            <div className="about-row">
+              <dt>Licence:</dt>
+              <dd>MIT</dd>
+            </div>
+          </dl>
+          <p className="about-coffee">If you like this app, feel free to buy me a coffee!</p>
+          <div className="about-row">
+            <dt>Donations:</dt>
+            <dd>
+              <a href="https://PayPal.me/DonAbraham334" target="_blank" rel="noreferrer">
+                https://PayPal.me/DonAbraham334
+              </a>
+            </dd>
+          </div>
+          <div className="credits-gap" aria-hidden="true" />
+          <h3 className="credits-title">Credits:</h3>
+          {CREDITS.map((group) => (
+            <div key={group.section} className="credits-group">
+              <h4 className="credits-section">{group.section}</h4>
+              <ul className="credits-list">
+                {group.sources.map((source) => (
+                  <li key={source.name}>
+                    <a href={source.href} target="_blank" rel="noreferrer">
+                      {source.name}
+                    </a>{' '}
+                    — {source.note}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      </div>
+    </div>
+  );
+}
