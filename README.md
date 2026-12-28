@@ -5,8 +5,9 @@ Cirrus is a mobile-first weather app with Light, Auto and Dark themes. It shows 
 Built with **React 19 + TypeScript + Vite**, wrapped for Android with **Capacitor 9**. Weather data comes from **Open-Meteo** and needs no API key.
 
 - **Website:** <https://cirrusweather.360now.uk>
+- **Project page:** <https://don007shfx.github.io/CirrusWeather/>
 - **Repository:** <https://github.com/don007shfx/CirrusWeather>
-- **Android download:** [`release/Cirrus-1.10.1-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-1.10.1-debug.apk) (or the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
+- **Android download:** [`release/Cirrus-1.10.1-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-1.10.1-debug.apk) (or `cirrusweather-1.10.1.apk` on the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
 
 ![Cirrus — Now screen](screenshots/01-now.png)
 
@@ -89,16 +90,11 @@ The layout fills a phone screen. On a computer, make the browser window narrow o
 
 The built website is a set of static files in `dist/` (HTML, CSS, JavaScript and images). It works on any static web host, with no server code and no environment variables.
 
-### GitHub Pages (workflow included)
+### GitHub Pages
 
-This repository includes `.github/workflows/deploy-pages.yml`, which builds the website and publishes it to GitHub Pages on every push to `main`.
+The `docs/` folder is the project website (a description of the app with screenshots), published from the `main` branch at <https://don007shfx.github.io/CirrusWeather/>. The working web app itself runs at <https://cirrusweather.360now.uk>.
 
-1. Publish the repository at <https://github.com/don007shfx/CirrusWeather> with `main` as the default branch.
-2. On GitHub, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**.
-3. Push a change to `main`, or open **Actions → Deploy website to GitHub Pages → Run workflow**.
-4. When the workflow is green, the website is at <https://don007shfx.github.io/CirrusWeather/>.
-
-The build uses relative paths (`base: './'` in `vite.config.ts`), so it works at a user site root and at a repository sub-path. For a custom domain (for example `cirrusweather.360now.uk`), add the domain under **Settings → Pages → Custom domain** and point its DNS record to GitHub Pages.
+The build uses relative paths (`base: './'` in `vite.config.ts`), so the app also works at a user site root and at a repository sub-path. To host the app itself on GitHub Pages, add a workflow that runs `npm ci` and `npm run build` and publishes `dist/`.
 
 ### Other web hosts
 
@@ -172,7 +168,7 @@ android/                   Capacitor Android project (WebView shell)
 scripts/make-android-assets.mjs  generates launcher icons and splash screens
 screenshots/               phone-size captures of the app
 release/                   debug-signed APK for direct download
-.github/workflows/deploy-pages.yml  builds the website and publishes it to GitHub Pages
+docs/                      project website (GitHub Pages) with screenshots
 LICENSE                    MIT licence
 ```
 
