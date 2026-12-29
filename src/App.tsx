@@ -326,7 +326,29 @@ export default function App() {
 
   /* ---------------- Air quality, aurora, last year, accuracy ---------------- */
   const dataPlaceId = data?.place.id ?? '';
-  const dataLocalDate = data?.localDate ?? '';
+  const dataFetchedDate = data?.localDate ?? '';
+  const dataUtcOffset = data?.utcOffsetSeconds ?? 0;
+  // The place's own calendar date, kept live: data.localDate is fixed when the forecast was
+  // fetched, so without this the record and last-year values never moved on at local midnight.
+  const [liveDate, setLiveDate] = useState('');
+  useEffect(() => {
+    if (!dataFetchedDate) {
+      setLiveDate('');
+      return;
+    }
+    const tick = () => {
+      const date = new Date(Date.now() + dataUtcOffset * 1000).toISOString().slice(0, 10);
+      setLiveDate((prev) => (prev === date ? prev : date));
+    };
+    tick();
+    const timer = window.setInterval(tick, 20000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [dataPlaceId, dataFetchedDate, dataUtcOffset]);
+  const dataLocalDate = liveDate || dataFetchedDate;
   useEffect(() => {
     const latest = dataRef.current;
     if (!latest || !place || latest.place.id !== place.id) return;

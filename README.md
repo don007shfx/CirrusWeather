@@ -7,7 +7,7 @@ Built with **React 19 + TypeScript + Vite**, wrapped for Android with **Capacito
 - **Website:** <https://cirrusweather.360now.uk>
 - **Project page:** <https://don007shfx.github.io/CirrusWeather/>
 - **Repository:** <https://github.com/don007shfx/CirrusWeather>
-- **Android download:** [`release/Cirrus-1.12.3-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-1.12.3-debug.apk) (or `cirrusweather-1.12.3.apk` on the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
+- **Android download:** [`release/Cirrus-1.12.4-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-1.12.4-debug.apk) (or `cirrusweather-1.12.4.apk` on the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
 
 ![Cirrus — Now screen](screenshots/01-now.png)
 
@@ -23,14 +23,14 @@ Open <https://cirrusweather.360now.uk> in a modern browser on a phone or a compu
 
 ### As an Android app
 
-1. Download the APK: [`release/Cirrus-1.12.3-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-1.12.3-debug.apk). On GitHub you can also open the file and press the download button.
+1. Download the APK: [`release/Cirrus-1.12.4-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-1.12.4-debug.apk). On GitHub you can also open the file and press the download button.
 2. Copy the APK to an Android phone (Android 8.0 or newer) and open it.
 3. Android asks you to allow installs from the browser or file manager you used. Allow it, then press **Install**.
 4. Open **Cirrus**. On first launch, allow location access to load the weather where you are. You can also search for a city.
 
 - Package: `com.cirrus.weather`
 - App name: Cirrus
-- Version: 1.12.3 (versionCode 28)
+- Version: 1.12.4 (versionCode 29)
 - Min Android: 8.0 (API 26); built against API 37
 - Permissions: Internet, fine location, coarse location (foreground only — no background location)
 
@@ -234,6 +234,7 @@ Infrared clouds and Credits check (browser, 384 × 693, 390 × 844 and 320 × 70
 - Both weather radar sources had the cloud layer: RainViewer → LibreWXR → RainViewer kept the same infrared tiles over the map. Switching to Wind radar removed the layer, and returning to Weather radar brought it back.
 - The **Infrared clouds** button turned the layer off (no infrared tiles, attribution removed) and saved `cirrus.radar.infrared.v1 = false`; it stayed off after a reload, and pressing it again turned the layer back on. No page overflow at 390 or 320 width.
 - Settings → About showed, after two blank lines below Donations, the **Credits:** heading and four groups: Now (13 sources), Forecast (4), Radar (9) and App (5), 31 clickable links in total. In the Now group were Open-Meteo Forecast, Air Quality, Historical (ERA5), Previous Runs and Geocoding APIs, NOAA SWPC, NWS API, ECCC MSC GeoMet, metars.eu, OurAirports, OpenStreetMap Overpass, BigDataCloud and ipwho.is; Forecast had the Open-Meteo Forecast, Seasonal, Historical and Previous Runs APIs; Radar had RainViewer, LibreWXR, Open-Meteo wind, Windy.com, NASA FIRMS, FireSmoke Canada, Esri ArcGIS, OpenStreetMap and Leaflet; App had Lucide, Fontsource, React, Vite and Capacitor. The lists wrapped cleanly in dark and light themes at 390 × 844 and 320 × 700, with no horizontal overflow. Links were checked by their `href` values; they were not opened one by one.
+- 1.12.4 change: Record High, Record Low and Last Year on the detailed Now tile now update when the location's own clock passes midnight. Before, the date was fixed when the forecast loaded, so the values stayed on the old day. Also fixed the APK download link names.
 - 1.12.3 change: the Moon page, the 14-day sun and moon schedule, golden hour and the history sheet no longer get stuck when scrolling. The cause was the pull-to-refresh gesture, which only knew about four popups and cancelled downward drags inside the others. Pull-to-refresh is now ignored inside every popup.
 - 1.12.2 change: on the Now screen the comma stays with the city name when the region wraps to a second line; every press of 7 days or 2 weeks+ on Forecast scrolls up to the Temperature trend (first press too); the simplified Now tile no longer shows the moon icon (the detailed tile is unchanged); the Moon phases page keeps a fixed height and turns off scroll anchoring so it no longer gets stuck when scrolling. Also fixed the APK link name on the project page and in Settings.
 - 1.12.1 change: every popup (Moon phases, Conditions history, search, settings, sensor and model pickers, golden hour, sun and moon schedule) now closes the same three ways: a back arrow, an X, and a left swipe, plus the phone's back button and Escape. The Moon phases and history headers stay pinned while the sheet scrolls. Swiping the seven small moons moves a week at a time. The moon's path across the sky is now one continuous curve: bright while the moon is up, faint and dashed below the horizon, joined exactly at moonrise and moonset.
@@ -364,7 +365,7 @@ Latest browser checks after these changes:
 - Cloud ceiling and weather alerts at 390 × 844 and 320 × 700: the Conditions grid showed 16 tiles with Cloud ceiling after Aurora forecast, Weather alerts second last and Model accuracy last. Columbus, Ohio: ceiling 1,980 m (Broken clouds · KCMH 11 km), alerts "None / No active alerts · NWS". Portland, Maine: ceiling "No ceiling / Few clouds · KPWM 4 km", alerts "Warning / High Wind Warning +2 more / NWS · 3 alerts" with the tile shaded red (gradient and border checked in computed style). Seattle, Washington: alerts "Advisory / Coastal Flood Advisory +1 more / NWS · 2 alerts", shaded yellow, ceiling "No ceiling / Clear · KBFI 7 km". Victoria, British Columbia: alerts "Warning / Wind warning +1 more / ECCC · Moderate impact", shaded yellow, ceiling 5,490 m (Overcast · CYYJ 24 km). Edmonton, Alberta: alerts "None / No active alerts · ECCC", ceiling "No ceiling / Few clouds · CYEG 28 km". Berlin, Germany: alerts "Not covered / Canada and US only", ceiling 210 m (Broken clouds · EDDB 19 km), which changed to 700 ft after switching to °F. No tile or page overflow at either width (alert tile 165 px wide at 390, 134 px at 320; no clipped value or sub text), no console errors or failed requests.
 - Earlier Conditions check: 14 tiles appeared in the old order (Wind, Humidity, Dew point, Rain chance, Precipitation, Cloud cover, UV index, Visibility, Pressure, Air quality, Pollen, Estimated snow pack, Aurora forecast, Model accuracy last). Dew point showed 2°, precipitation 0.0 mm/h with Snow 0.0 mm/h, visibility 15 km (Good visibility), pressure 102.2 kPa, pollen a dash with "Not available here" for Columbus, Ohio, and no tile or page overflow.
 
-Limitations for 1.12.3: the scroll fix was reproduced and checked with simulated touch in a phone-sized browser; it was not tested on a physical phone.
+Limitations for 1.12.4: the midnight update and the 1.12.3 scroll fix were checked by build and simulated touch only; neither was tested on a physical phone.
 
 Limitations for 1.12.1: the popup close gestures and the moon arc were checked in a desktop browser only (not on the Android emulator or a physical phone). On the Moon phases sheet a left swipe closes it only when it starts outside the big moon, the hour slider and the seven small moons, which use sideways swipes themselves.
 

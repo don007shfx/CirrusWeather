@@ -10,7 +10,7 @@ interface SettingsViewProps {
   onClose: () => void;
 }
 
-export const APP_VERSION = '1.12.3';
+export const APP_VERSION = '1.12.4';
 export const APP_RELEASE_DATE = 'December 28, 2026';
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
@@ -313,11 +313,11 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
               <dt>Android APK Download:</dt>
               <dd>
                 <a
-                  href="https://github.com/don007shfx/CirrusWeather/releases/download/v1.12.3/cirrusweather-1.12.2.apk"
+                  href="https://github.com/don007shfx/CirrusWeather/releases/download/v1.12.4/cirrusweather-1.12.4.apk"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  https://github.com/don007shfx/CirrusWeather/releases/download/v1.12.3/cirrusweather-1.12.2.apk
+                  https://github.com/don007shfx/CirrusWeather/releases/download/v1.12.4/cirrusweather-1.12.4.apk
                 </a>
               </dd>
             </div>
