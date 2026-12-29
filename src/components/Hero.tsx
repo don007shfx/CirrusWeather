@@ -214,8 +214,6 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
       : formatClockRange(nextGolden.window.start, nextGolden.window.end, timeFormat, ' to ')
     : '–';
 
-  const updatedLocal = `${new Date(data.fetchedAt + data.utcOffsetSeconds * 1000).toISOString().slice(11, 16)}`;
-
   const tempDisplay = tempText(temp, units);
   const feelsDisplay = tempText(feels, units);
   const windDisplay = windText(windSpeed, units);
@@ -259,10 +257,10 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
 
       {simple ? (
         <div className="hero-simple-row">
-          <span className="hero-simple-bg" aria-hidden="true">
-            <WeatherIcon symbol={info.symbol} isDay={isDay} size={150} animated />
-          </span>
           <div className="hero-simple-left">
+            <span className="hero-simple-bg" aria-hidden="true">
+              <WeatherIcon symbol={info.symbol} isDay={isDay} size={150} animated />
+            </span>
             <div className="hero-simple-main">
               <div className="hero-simple-temp" aria-label={`${tempDisplay} degrees ${tempUnitLabel(units)}`}>
                 {tempDisplay}
@@ -280,9 +278,6 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
                 </span>
               </div>
             </div>
-            <div className="hero-simple-updated">
-              Updated {formatClockTime(updatedLocal, timeFormat)} · {data.timezoneAbbr}
-            </div>
           </div>
           <div className="hero-simple-right">
             <div className="hero-condition">{info.label}</div>
@@ -296,20 +291,12 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
         </div>
       ) : (
         <div className="hero-body">
-          <span className="hero-cond-bg" aria-hidden="true">
-            <WeatherIcon symbol={info.symbol} isDay={isDay} size={168} animated />
-          </span>
           <div className="hero-main-col">
-            <div className="hero-copy">
-              <div className="hero-condition">{info.label}</div>
-              <div className="hero-sub hero-sub--feels">Feels like {feelsDisplay}°</div>
-              <div className="hero-sub">Humidity {typeof humidity === 'number' ? `${Math.round(humidity)}%` : '–'}</div>
-              <div className="hero-sub">
-                Wind {windDisplay} {windUnitLabel(units)} {windDirection(windDir)}
-              </div>
-              <div className="hero-sub">Peak Sun at {sunPeak}</div>
-            </div>
+            <div className="hero-spacer" aria-hidden="true" />
             <div className="hero-temp-col">
+              <span className="hero-cond-bg" aria-hidden="true">
+                <WeatherIcon symbol={info.symbol} isDay={isDay} size={168} animated />
+              </span>
               <div className="hero-temp" aria-label={`${tempDisplay} degrees ${tempUnitLabel(units)}`}>
                 {tempDisplay}
                 <span>°</span>
@@ -323,8 +310,15 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
                 </span>
               </div>
             </div>
-            <div className="hero-updated">
-              Updated {formatClockTime(updatedLocal, timeFormat)} · {data.timezoneAbbr}
+            <div className="hero-spacer" aria-hidden="true" />
+            <div className="hero-copy">
+              <div className="hero-condition">{info.label}</div>
+              <div className="hero-sub hero-sub--feels">Feels like {feelsDisplay}°</div>
+              <div className="hero-sub">Humidity {typeof humidity === 'number' ? `${Math.round(humidity)}%` : '–'}</div>
+              <div className="hero-sub">
+                Wind {windDisplay} {windUnitLabel(units)} {windDirection(windDir)}
+              </div>
+              <div className="hero-sub hero-sub--peak">Peak Sun at {sunPeak}</div>
             </div>
           </div>
           <div className="hero-side-col">
@@ -339,15 +333,14 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
                   <MoonPhase size={56} illumination={moon.illumination} waxing={moon.waxing} />
                 </span>
                 <span className="hero-moon-text">
-                <strong>
-                  {moon.name} · {moon.percentLit}% lit
-                </strong>
+                <strong>{moon.name}</strong>
                 <span>
                   {moon.daysToFull === 0
                     ? 'Full moon today'
                     : `Full moon in ${moon.daysToFull} ${moon.daysToFull === 1 ? 'day' : 'days'}`}
                 </span>
                 <span>Peak Moon at {moonPeak}</span>
+                <span>{moon.percentLit}% lit</span>
                 </span>
               </button>
             </div>

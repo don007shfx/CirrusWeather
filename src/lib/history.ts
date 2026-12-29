@@ -32,11 +32,20 @@ export type HistoryKey =
 
 export type HistoryRange = '72h' | '7d' | '14d' | '30d';
 
-export const HISTORY_RANGES: Array<{ id: HistoryRange; label: string; hours: number; bucketHours: number }> = [
-  { id: '72h', label: '72 hrs', hours: 72, bucketHours: 1 },
-  { id: '7d', label: '7 days', hours: 168, bucketHours: 2 },
-  { id: '14d', label: '14 days', hours: 336, bucketHours: 4 },
-  { id: '30d', label: '30 days', hours: 720, bucketHours: 8 },
+export const HISTORY_RANGES: Array<{
+  id: HistoryRange;
+  label: string;
+  hours: number;
+  bucketHours: number;
+  /** Hours of forecast predicted after now (dashed). */
+  futureHours: number;
+  /** Hours of that forecast shown before the person swipes for the rest. */
+  showHours: number;
+}> = [
+  { id: '72h', label: '72 hrs', hours: 72, bucketHours: 1, futureHours: 72, showHours: 24 },
+  { id: '7d', label: '7 days', hours: 168, bucketHours: 2, futureHours: 120, showHours: 24 },
+  { id: '14d', label: '14 days', hours: 336, bucketHours: 4, futureHours: 168, showHours: 72 },
+  { id: '30d', label: '30 days', hours: 720, bucketHours: 8, futureHours: 336, showHours: 168 },
 ];
 
 /** One point on a time axis: t is UTC milliseconds. */
@@ -120,7 +129,7 @@ async function openMeteo(
     longitude: place.longitude.toFixed(4),
     hourly: fields.join(','),
     past_days: '30',
-    forecast_days: '1',
+    forecast_days: '14',
     timezone: 'auto',
   };
   const withModel = new URLSearchParams({ ...base, models: modelId });
@@ -138,7 +147,7 @@ function airQuality(place: Place, fields: string[], signal?: AbortSignal): Promi
     longitude: place.longitude.toFixed(4),
     hourly: fields.join(','),
     past_days: '30',
-    forecast_days: '1',
+    forecast_days: '7',
     timezone: 'auto',
   });
   return getJson(`${AIR}?${params.toString()}`, signal);
@@ -373,6 +382,35 @@ export function sliceSeries(
     else if (series.combine === 'max') v = Math.max(...list);
     else v = list.reduce((a, b) => a + b, 0) / list.length;
     out.push({ t: from + slot * bucketMs + bucketMs / 2, v });
+  }
+  return out;
+}
+
+/** The forecast after now, grouped the same way, for the dashed part of a chart. */
+export function sliceFuture(
+  series: HistorySeries,
+  futureHours: number,
+  bucketHours: number,
+  now = Date.now(),
+): HistoryPoint[] {
+  const bucketMs = bucketHours * 3600000;
+  const end = now + futureHours * 3600000;
+  const buckets = new Map<number, number[]>();
+  for (const p of series.points) {
+    if (p.t <= now || p.t > end || p.v === null) continue;
+    const slot = Math.floor((p.t - now) / bucketMs);
+    const list = buckets.get(slot);
+    if (list) list.push(p.v);
+    else buckets.set(slot, [p.v]);
+  }
+  const out: HistoryPoint[] = [];
+  for (const slot of Array.from(buckets.keys()).sort((a, b) => a - b)) {
+    const list = buckets.get(slot) as number[];
+    let v: number;
+    if (series.combine === 'sum') v = list.reduce((a, b) => a + b, 0);
+    else if (series.combine === 'max') v = Math.max(...list);
+    else v = list.reduce((a, b) => a + b, 0) / list.length;
+    out.push({ t: now + slot * bucketMs + bucketMs / 2, v });
   }
   return out;
 }

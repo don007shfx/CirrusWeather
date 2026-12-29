@@ -664,15 +664,21 @@ svg {
 /* Condition graphic sits in the gap between the two text columns, behind them. */
 .hero-simple-bg {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  top: calc(50% - 24px);
+  left: calc(100% - 5px);
   z-index: 0;
   display: grid;
   place-items: center;
-  transform: translate(-50%, -50%);
+  transform: translateY(-50%);
   opacity: 0.3;
   pointer-events: none;
   filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.22)) saturate(0.92);
+}
+
+.hero-simple-bg.is-dragging {
+  opacity: 0.6;
+  cursor: grabbing;
+  z-index: 5;
 }
 
 .hero-simple-bg::before {
@@ -695,6 +701,7 @@ svg {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  align-self: stretch;
   gap: 6px;
   min-width: 0;
   font-variant-numeric: tabular-nums;
@@ -833,7 +840,7 @@ svg {
   align-items: stretch;
   gap: 8px;
   flex: 1;
-  margin-top: 10px;
+  margin-top: 0;
 }
 
 .hero-main-col {
@@ -851,7 +858,25 @@ svg {
   isolation: isolate;
   width: 100%;
   max-width: 100%;
-  padding-top: 8px;
+}
+
+/* Equal flexible gaps: clock to temperature, and high/low to the condition text. */
+.hero-spacer {
+  flex: 1 1 0;
+  min-height: 12px;
+}
+
+.hero-spacer:first-child {
+  min-height: 14px;
+}
+
+.hero-sub--peak {
+  min-height: 16px;
+  line-height: 16px;
+}
+
+.location-updated {
+  margin-top: 1px;
 }
 
 .hero-side-col {
@@ -861,6 +886,7 @@ svg {
   flex-direction: column;
   align-items: flex-end;
   flex-shrink: 0;
+  justify-content: space-between;
   padding-top: 8px;
 }
 
@@ -868,15 +894,35 @@ svg {
    blank space between the temperature reading and the golden hour block. */
 .hero-cond-bg {
   position: absolute;
-  top: 63%;
-  left: 45.5%;
+  top: -28px;
+  left: calc(100% - 11px);
   z-index: 0;
   display: grid;
   place-items: center;
-  transform: translate(-50%, -50%);
   opacity: 0.62;
   pointer-events: none;
   filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.26)) saturate(0.95);
+}
+
+.hero-cond-bg.is-dragging {
+  opacity: 0.9;
+  cursor: grabbing;
+  z-index: 5;
+}
+
+.hero-cond-badge {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .hero-cond-bg::before {
@@ -968,8 +1014,7 @@ svg {
   align-items: flex-start;
   gap: 5px;
   flex-shrink: 0;
-  margin-top: auto;
-  padding-top: 8px;
+  position: relative;
 }
 
 .hero-temp {
@@ -1042,7 +1087,7 @@ svg {
   flex-direction: column;
   align-items: flex-end;
   gap: 1px;
-  margin: auto 0;
+  margin: 0;
   padding: 0;
   border: none;
   background: none;
@@ -1067,21 +1112,21 @@ svg {
 
 .hero-golden strong {
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.25;
 }
 
 .hero-side-label {
-  max-width: 88px;
+  max-width: none;
   margin-bottom: 2px;
   font-size: 8.5px;
-  font-weight: 650;
+  font-weight: 800;
   line-height: 1.2;
   letter-spacing: 0.1em;
   text-align: right;
   text-transform: uppercase;
-  white-space: normal;
-  color: rgba(var(--ink-rgb), 0.66);
+  white-space: nowrap;
+  color: rgba(var(--ink-rgb), 0.94);
 }
 
 .hero-side-sub {
@@ -1100,7 +1145,6 @@ svg {
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
-  margin-bottom: 5px;
   padding-right: 4px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1144,7 +1188,7 @@ svg {
   padding-right: 4px;
   font-size: 12.5px;
   font-weight: 650;
-  line-height: 1.25;
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
   color: var(--hero-ink);
   white-space: nowrap;
@@ -1617,7 +1661,8 @@ svg {
   display: flex;
   gap: 2px;
   margin: 6px -16px 0;
-  padding: 4px 10px 6px;
+  position: relative;
+  padding: 4px 10px 110px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
@@ -1727,6 +1772,65 @@ svg {
   font-weight: 650;
   color: var(--aqua);
   font-variant-numeric: tabular-nums;
+}
+
+.strip-wind,
+.strip-accum {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 14px;
+  font-size: 9.5px;
+  font-weight: 650;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.strip-accum {
+  color: var(--aqua);
+}
+
+.strip-accum.is-empty {
+  color: var(--dim);
+  opacity: 0.55;
+}
+
+.strip-graph {
+  position: absolute;
+  left: 0;
+  bottom: 6px;
+  height: 100px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.strip-graph .g-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.strip-graph .g-dot {
+  fill: #fff;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.strip-graph .g-label {
+  fill: var(--ink, currentColor);
+  font-size: 11px;
+  font-weight: 650;
+  text-anchor: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-graph .g-now {
+  stroke: rgba(255, 197, 110, 0.5);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
 }
 
 .strip-rain.is-empty {
@@ -5023,8 +5127,7 @@ svg {
   }
 
   .hero-cond-bg {
-    top: 64%;
-    left: 42%;
+    left: calc(100% - 13px);
   }
 
   .hero-cond-bg svg {
@@ -6220,3 +6323,23 @@ button.stat-card:focus-visible {
 }
 .moon-sheet * { overflow-anchor: none; }
 .moon-hour, .moon-hour input[type='range'], .moon-sky, .moon-sky svg { touch-action: pan-y; }
+
+/* Conditions history: past solid, forecast dashed, swipe sideways for more. */
+.hist-plot { position: relative; }
+.hist-axis { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+.hist-scroll {
+  margin-left: 40px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.hist-scroll::-webkit-scrollbar { display: none; }
+.hist-plot .hist-chart { width: auto; max-width: none; touch-action: pan-x pan-y; }
+.hist-future { animation: histFade 0.9s 0.5s ease both; }
+.hist-forecast-tag { fill: rgba(255, 196, 110, 0.9); text-anchor: start; font-weight: 700; }
+
+.about-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.about-head h2 { margin: 0; }
+.about-visitors { font-size: 12.5px; font-weight: 600; color: var(--text-muted, inherit); text-align: right; white-space: nowrap; }

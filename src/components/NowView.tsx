@@ -221,6 +221,82 @@ function weatherAlertStat(info: Extras['alerts']): StatItem {
   };
 }
 
+const STRIP_STRIDE = 72;
+const STRIP_PAD = 10;
+const GRAPH_H = 100;
+
+function accumText(rainMm: number, snowCm: number, units: Units): string {
+  if (snowCm >= 0.05) {
+    return units === 'imperial' ? `${(snowCm / 2.54).toFixed(1)} in` : `${snowCm.toFixed(1)} cm`;
+  }
+  if (rainMm >= 0.05) {
+    return units === 'imperial' ? `${(rainMm / 25.4).toFixed(2)} in` : `${rainMm.toFixed(1)} mm`;
+  }
+  return '';
+}
+
+function TempGraph({ temps, nowIndex, units }: { temps: Array<number | null>; nowIndex: number; units: Units }) {
+  const n = temps.length;
+  if (n < 2) return null;
+  const vals: number[] = [];
+  let last = temps.find((t): t is number => typeof t === 'number' && Number.isFinite(t)) ?? 0;
+  for (const t of temps) {
+    if (typeof t === 'number' && Number.isFinite(t)) last = t;
+    vals.push(last);
+  }
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const span = Math.max(1, max - min);
+  const top = 26;
+  const bottom = 14;
+  const xs = vals.map((_, i) => STRIP_PAD + i * STRIP_STRIDE + 35);
+  const ys = vals.map((v) => top + (1 - (v - min) / span) * (GRAPH_H - top - bottom));
+  let d = `M ${xs[0]} ${ys[0].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i += 1) {
+    const p0 = i > 0 ? i - 1 : i;
+    const p3 = i + 2 < n ? i + 2 : i + 1;
+    const lo = Math.min(ys[i], ys[i + 1]);
+    const hi = Math.max(ys[i], ys[i + 1]);
+    const c1y = Math.min(hi, Math.max(lo, ys[i] + (ys[i + 1] - ys[p0]) / 6));
+    const c2y = Math.min(hi, Math.max(lo, ys[i + 1] - (ys[p3] - ys[i]) / 6));
+    const c1x = xs[i] + (xs[i + 1] - xs[i]) / 3;
+    const c2x = xs[i + 1] - (xs[i + 1] - xs[i]) / 3;
+    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${xs[i + 1]} ${ys[i + 1].toFixed(1)}`;
+  }
+  const width = STRIP_PAD * 2 + n * STRIP_STRIDE;
+  const area = `${d} L ${xs[n - 1]} ${GRAPH_H} L ${xs[0]} ${GRAPH_H} Z`;
+  return (
+    <svg
+      className="strip-graph"
+      width={width}
+      height={GRAPH_H}
+      viewBox={`0 0 ${width} ${GRAPH_H}`}
+      role="img"
+      aria-label={`Temperature curve, ${tempText(min, units)} to ${tempText(max, units)} degrees`}
+    >
+      <defs>
+        <linearGradient id="gfill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="var(--accent)" stopOpacity="0.28" />
+          <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill="url(#gfill)" stroke="none" />
+      {nowIndex >= 0 && nowIndex < n && (
+        <line className="g-now" x1={xs[nowIndex]} x2={xs[nowIndex]} y1={0} y2={GRAPH_H} />
+      )}
+      <path className="g-line" d={d} />
+      {vals.map((v, i) => (
+        <g key={i}>
+          <circle className="g-dot" cx={xs[i]} cy={ys[i]} r={3} />
+          <text className="g-label" x={xs[i]} y={ys[i] - 9}>
+            {tempText(v, units)}°
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 export function NowView({
   data,
   model,
@@ -273,6 +349,10 @@ export function NowView({
       isDay: hourly.is_day[i] === 1,
       temp,
       precip: hourly.precipitation_probability[i] ?? 0,
+      wind: hourly.wind_speed_10m[i] ?? null,
+      windDir: hourly.wind_direction_10m[i] ?? null,
+      rainMm: hourly.precipitation?.[i] ?? 0,
+      snowCm: hourly.snowfall?.[i] ?? 0,
       high: day?.high ?? temp,
       low: day?.low ?? temp,
       showDay: offset === 0 || time.slice(11, 16) === '00:00',
@@ -531,7 +611,7 @@ export function NowView({
               aria-pressed={hourOffset === 0}
               onClick={() => scrollToOffset(0)}
             >
-              Today
+              Now
             </button>
             <button
               type="button"
@@ -546,7 +626,6 @@ export function NowView({
           </div>
           <span className="tiny-tag">{tempUnitLabel(units)}</span>
         </div>
-        <p className="hourly-sub">Hour by hour with daily high and low</p>
         <div className="hour-strip" role="list" aria-label="72 hour forecast" ref={hourStripRef}>
           {strip.map((item) => {
             const info = weatherInfo(item.code);
@@ -558,7 +637,7 @@ export function NowView({
                 role="listitem"
                 aria-label={`${formatDayLabel(item.date, data.localDate)} ${formatHourLabel(item.time, timeFormat)}: ${info.label}, ${tempText(item.temp, units)} degrees, high ${tempText(item.high, units)} degrees, low ${tempText(item.low, units)} degrees, rain chance ${Math.round(item.precip)} percent`}
               >
-                <span className="strip-day">{item.showDay ? formatDayLabel(item.date, data.localDate) : ''}</span>
+                <span className="strip-day">{item.showDay || item.i === current + hourOffset ? formatDayLabel(item.date, data.localDate) : ''}</span>
                 <span className="strip-time">{isNow ? 'Now' : formatHourLabel(item.time, timeFormat)}</span>
                 <WeatherIcon symbol={info.symbol} isDay={item.isDay} size={38} />
                 <span className="strip-temp">{tempText(item.temp, units)}°</span>
@@ -567,13 +646,22 @@ export function NowView({
                   {tempText(item.high, units)}° <small>L</small>
                   {tempText(item.low, units)}°
                 </span>
-                <span className={`strip-rain ${item.precip >= 5 ? '' : 'is-empty'}`}>
-                  <Droplets size={11} />
-                  {item.precip >= 5 ? `${Math.round(item.precip)}%` : '—'}
+                <span className="strip-wind">
+                  <Wind size={10} />
+                  {windText(item.wind, units) || 0} {typeof item.windDir === 'number' ? windDirection(item.windDir) : ''}
                 </span>
+                <span className={`strip-rain ${item.precip >= 1 ? '' : 'is-empty'}`}>
+                  <Droplets size={11} />
+                  {`${Math.round(item.precip)} %`}
+                </span>
+                {(() => {
+                  const acc = accumText(item.rainMm, item.snowCm, units);
+                  return <span className={`strip-accum ${acc ? '' : 'is-empty'}`}>{acc || (units === 'imperial' ? '0 in' : '0 mm')}</span>;
+                })()}
               </div>
             );
           })}
+          <TempGraph temps={strip.map((x) => x.temp)} nowIndex={current - firstIndex} units={units} />
         </div>
 
       </section>

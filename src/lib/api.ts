@@ -265,7 +265,7 @@ export async function fetchForecast(
     place,
     modelId,
     timezone: raw.timezone || 'UTC',
-    timezoneAbbr: raw.timezone_abbreviation || 'UTC',
+    timezoneAbbr: (raw.timezone_abbreviation || 'UTC').replace(/^GMT/, 'UTC'),
     utcOffsetSeconds,
     elevation: typeof raw.elevation === 'number' && Number.isFinite(raw.elevation) ? raw.elevation : null,
     hourly,

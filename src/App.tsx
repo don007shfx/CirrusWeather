@@ -57,7 +57,7 @@ import {
   type UnitPreference,
 } from './lib/storage';
 import { elevationText } from './lib/units';
-import { formatCoords, type TimeFormat } from './lib/weather';
+import { formatClockTime, formatCoords, type TimeFormat } from './lib/weather';
 import { ForecastView } from './components/ForecastView';
 import { ModelSheet } from './components/ModelSheet';
 import { NowView } from './components/NowView';
@@ -691,6 +691,16 @@ export default function App() {
               {elevation ? ` · Elevation ${elevation}` : ''}
               {sensor ? ` · Sensor ${sensor.id}` : ''}
             </span>
+            {displayData && (
+              <span className="location-geo location-updated">
+                Updated{' '}
+                {formatClockTime(
+                  new Date(displayData.fetchedAt + displayData.utcOffsetSeconds * 1000).toISOString().slice(11, 16),
+                  timeFormat,
+                )}{' '}
+                · {displayData.timezoneAbbr}
+              </span>
+            )}
           </div>
           <button type="button" className="locate-btn" onClick={handleLocateClick} disabled={locating}>
             {locating ? <span className="spinner small" /> : <LocateFixed size={15} />}

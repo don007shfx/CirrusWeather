@@ -8,6 +8,7 @@ import { ALERT_COLOUR_HEX, ALERT_SYSTEM_LABEL } from '../lib/alerts';
 import {
   fetchHistory,
   HISTORY_RANGES,
+  sliceFuture,
   sliceSeries,
   type HistoryData,
   type HistoryKey,
@@ -80,7 +81,6 @@ function formatFor(key: HistoryKey, units: Units): Format {
   }
 }
 
-const W = 360;
 const H = 230;
 const PAD = { left: 40, right: 12, top: 14, bottom: 30 };
 
@@ -130,9 +130,13 @@ function formatValue(value: number, digits: number): string {
   return value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
+type ChartSeries = HistorySeries & { sliced: HistoryPoint[]; future: HistoryPoint[] };
+
 interface ChartProps {
-  series: Array<HistorySeries & { sliced: HistoryPoint[] }>;
+  series: ChartSeries[];
   hours: number;
+  futureHours: number;
+  showHours: number;
   now: number;
   offset: number;
   format: Format;
@@ -141,17 +145,37 @@ interface ChartProps {
   label: string;
 }
 
-function HistoryChart({ series, hours, now, offset, format, tint, timeFormat, label }: ChartProps) {
+const LPAD = 6;
+
+function HistoryChart({ series, hours, futureHours, showHours, now, offset, format, tint, timeFormat, label }: ChartProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const [hover, setHover] = useState<number | null>(null);
+  const [sw, setSw] = useState(300);
   const svgRef = useRef<SVGSVGElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+    const measure = () => setSw(el.clientWidth || 300);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const hasFuture = series.some((s) => s.future.length > 0);
+  const fut = hasFuture ? futureHours : 0;
+  const show = hasFuture ? Math.min(showHours, futureHours) : 0;
   const from = now - hours * 3600000;
-  const plotW = W - PAD.left - PAD.right;
+  const to = now + fut * 3600000;
   const plotH = H - PAD.top - PAD.bottom;
-  const xAt = (t: number) => PAD.left + ((t - from) / (now - from)) * plotW;
+  const pph = Math.max(1, (sw - PAD.right - LPAD) / (hours + show));
+  const contentW = Math.ceil(LPAD + pph * (hours + fut) + PAD.right);
+  const xAt = (t: number) => LPAD + ((t - from) / 3600000) * pph;
 
-  const values = series.flatMap((s) => s.sliced.map((p) => p.v as number));
+  const values = series.flatMap((s) => [...s.sliced, ...s.future].map((p) => p.v as number));
   if (!values.length) return <div className="hist-empty">No readings are available for this range.</div>;
 
   let lo = format.min ?? Math.min(...values);
@@ -170,13 +194,12 @@ function HistoryChart({ series, hours, now, offset, format, tint, timeFormat, la
   for (let v = Math.ceil(niceLo / step) * step; v <= niceHi + 1e-9; v += step) ticks.push(v);
   const tickDigits = step < 1 ? 1 : 0;
 
-  // X axis ticks: hours for 72 h, days for the longer ranges.
   const xTicks: Array<{ t: number; label: string; major: boolean }> = [];
   if (hours <= 72) {
     const stepH = 12;
     const startLocal = from + offset * 1000;
     const firstBoundary = Math.ceil(startLocal / (stepH * 3600000)) * stepH * 3600000 - offset * 1000;
-    for (let t = firstBoundary; t <= now; t += stepH * 3600000) {
+    for (let t = firstBoundary; t <= to; t += stepH * 3600000) {
       const p = localParts(t, offset);
       xTicks.push({ t, label: p.h === 0 ? `${DOW[p.dow]} ${p.day}` : hourText(p.h, timeFormat), major: p.h === 0 });
     }
@@ -185,7 +208,7 @@ function HistoryChart({ series, hours, now, offset, format, tint, timeFormat, la
     const startLocal = from + offset * 1000;
     const firstDay = Math.ceil(startLocal / 86400000) * 86400000 - offset * 1000;
     let i = 0;
-    for (let t = firstDay; t <= now; t += 86400000, i += 1) {
+    for (let t = firstDay; t <= to; t += 86400000, i += 1) {
       if (i % dayStep !== 0) continue;
       const p = localParts(t, offset);
       xTicks.push({ t, label: hours <= 168 ? `${DOW[p.dow]} ${p.day}` : `${MONTHS[p.m]} ${p.day}`, major: true });
@@ -198,16 +221,15 @@ function HistoryChart({ series, hours, now, offset, format, tint, timeFormat, la
     const pts = series[0]?.sliced ?? [];
     if (pts.length < 2) return 6;
     const dt = (pts[1].t - pts[0].t) || 1;
-    return Math.max(1.5, Math.min(14, (dt / (now - from)) * plotW * 0.78));
+    return Math.max(1.5, Math.min(14, (dt / 3600000) * pph * 0.78));
   })();
 
-  const primary = series[0]?.sliced ?? [];
+  const primary = [...(series[0]?.sliced ?? []), ...(series[0]?.future ?? [])];
   const onMove = (event: React.PointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current;
     if (!svg || !primary.length) return;
     const rect = svg.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * W;
-    const t = from + ((x - PAD.left) / plotW) * (now - from);
+    const t = from + ((event.clientX - rect.left - LPAD) / pph) * 3600000;
     let best = 0;
     let bestD = Infinity;
     primary.forEach((p, i) => {
@@ -226,7 +248,7 @@ function HistoryChart({ series, hours, now, offset, format, tint, timeFormat, la
     ? series.map((s) => {
         let near: HistoryPoint | null = null;
         let nd = Infinity;
-        for (const p of s.sliced) {
+        for (const p of [...s.sliced, ...s.future]) {
           const d = Math.abs(p.t - hoverTime);
           if (d < nd) {
             nd = d;
@@ -237,12 +259,17 @@ function HistoryChart({ series, hours, now, offset, format, tint, timeFormat, la
       })
     : [];
 
+  const nowX = xAt(now);
+
   return (
     <div className="hist-chart-wrap">
       <div className="hist-readout" aria-live="polite">
         {hoverTime !== null ? (
           <>
-            <span className="hist-readout-time">{fullStamp(hoverTime, offset, timeFormat)}</span>
+            <span className="hist-readout-time">
+              {fullStamp(hoverTime, offset, timeFormat)}
+              {hoverTime > now ? ' · forecast' : ''}
+            </span>
             {readout.map(({ s, p }) => (
               <span key={s.id} className="hist-readout-val" style={{ color: s.color }}>
                 {series.length > 1 ? `${s.label} ` : ''}
@@ -251,99 +278,146 @@ function HistoryChart({ series, hours, now, offset, format, tint, timeFormat, la
             ))}
           </>
         ) : (
-          <span className="hist-readout-hint">Touch or slide across the chart to read a value</span>
+          <span className="hist-readout-hint">
+            {hasFuture ? 'Touch the chart to read a value · swipe left for more forecast' : 'Touch or slide across the chart to read a value'}
+          </span>
         )}
       </div>
-      <svg
-        ref={svgRef}
-        className="hist-chart"
-        viewBox={`0 0 ${W} ${H}`}
-        role="img"
-        aria-label={label}
-        onPointerMove={onMove}
-        onPointerDown={onMove}
-        onPointerLeave={() => setHover(null)}
-        onPointerUp={(event) => {
-          if (event.pointerType !== 'mouse') window.setTimeout(() => setHover(null), 1800);
-        }}
-      >
-        <defs>
-          {series.map((s) => (
-            <linearGradient id={`g-${uid}-${s.id}`} key={s.id} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={s.color} stopOpacity="0.38" />
-              <stop offset="100%" stopColor={s.color} stopOpacity="0.02" />
-            </linearGradient>
-          ))}
-          <clipPath id={`c-${uid}`}>
-            <rect x={PAD.left} y={PAD.top - 4} width={plotW} height={plotH + 8} />
-          </clipPath>
-        </defs>
-
-        {ticks.map((v) => (
-          <g key={v}>
-            <line x1={PAD.left} x2={W - PAD.right} y1={yAt(v)} y2={yAt(v)} stroke="rgba(255,255,255,0.075)" />
-            <text x={PAD.left - 7} y={yAt(v) + 3.2} textAnchor="end" className="chart-axis-text">
+      <div className="hist-plot">
+        <svg className="hist-axis" width={PAD.left} height={H} viewBox={`0 0 ${PAD.left} ${H}`} aria-hidden="true">
+          {ticks.map((v) => (
+            <text key={v} x={PAD.left - 7} y={yAt(v) + 3.2} textAnchor="end" className="chart-axis-text">
               {formatValue(v, tickDigits)}
             </text>
-          </g>
-        ))}
-        {xTicks.map((tick) => (
-          <g key={tick.t}>
-            <line x1={xAt(tick.t)} x2={xAt(tick.t)} y1={PAD.top} y2={bottom} stroke="rgba(255,255,255,0.045)" />
-            <text x={xAt(tick.t)} y={H - 9} textAnchor="middle" className="chart-axis-text">
-              {tick.label}
-            </text>
-          </g>
-        ))}
+          ))}
+        </svg>
+        <div className="hist-scroll" ref={scrollRef}>
+          <svg
+            ref={svgRef}
+            className="hist-chart"
+            width={contentW}
+            height={H}
+            viewBox={`0 0 ${contentW} ${H}`}
+            role="img"
+            aria-label={label}
+            onPointerMove={onMove}
+            onPointerDown={onMove}
+            onPointerLeave={() => setHover(null)}
+            onPointerUp={(event) => {
+              if (event.pointerType !== 'mouse') window.setTimeout(() => setHover(null), 1800);
+            }}
+          >
+            <defs>
+              {series.map((s) => (
+                <linearGradient id={`g-${uid}-${s.id}`} key={s.id} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={s.color} stopOpacity="0.38" />
+                  <stop offset="100%" stopColor={s.color} stopOpacity="0.02" />
+                </linearGradient>
+              ))}
+              <clipPath id={`c-${uid}`}>
+                <rect x={0} y={PAD.top - 4} width={contentW} height={plotH + 8} />
+              </clipPath>
+            </defs>
 
-        <g clipPath={`url(#c-${uid})`}>
-          {series.map((s, si) => {
-            const pts = s.sliced.map((p) => ({ x: xAt(p.t), y: yAt(p.v as number) }));
-            if (!pts.length) return null;
-            if (s.kind === 'bar') {
-              return (
-                <g key={s.id} className="hist-bars">
-                  {pts.map((p, i) => (
-                    <rect
-                      key={i}
-                      x={p.x - barW / 2}
-                      y={p.y}
-                      width={barW}
-                      height={Math.max(0, bottom - p.y)}
-                      rx={Math.min(2.5, barW / 2)}
-                      fill={s.color}
-                      opacity={0.88}
-                      style={{ animationDelay: `${Math.min(0.6, i * 0.006)}s` }}
-                    />
-                  ))}
-                </g>
-              );
-            }
-            const line = smoothPath(pts);
-            const area = `${line} L ${pts[pts.length - 1].x} ${bottom} L ${pts[0].x} ${bottom} Z`;
-            return (
-              <g key={s.id}>
-                {si === 0 && series.length < 3 && <path d={area} fill={`url(#g-${uid}-${s.id})`} className="hist-area" />}
-                <path d={line} fill="none" stroke={s.color} strokeWidth={si === 0 ? 2.5 : 2} strokeLinecap="round" strokeLinejoin="round" className="hist-line" pathLength={1} />
-              </g>
-            );
-          })}
-        </g>
-
-        {hoverPoint && (
-          <g>
-            <line x1={xAt(hoverPoint.t)} x2={xAt(hoverPoint.t)} y1={PAD.top} y2={bottom} stroke="rgba(255,255,255,0.32)" strokeDasharray="3 4" />
-            {readout.map(({ s, p }) =>
-              p && p.v !== null ? (
-                <circle key={s.id} cx={xAt(p.t)} cy={yAt(p.v)} r="4.4" fill="#0d1b2e" stroke={s.color} strokeWidth="2.4" />
-              ) : null,
+            {fut > 0 && (
+              <rect x={nowX} y={PAD.top} width={Math.max(0, contentW - nowX)} height={plotH} fill="rgba(255,255,255,0.035)" />
             )}
-          </g>
-        )}
-        {!isBar && hover === null && primary.length > 0 && (
-          <circle cx={xAt(primary[primary.length - 1].t)} cy={yAt(primary[primary.length - 1].v as number)} r="4" fill={tint} className="hist-dot" />
-        )}
-      </svg>
+            {ticks.map((v) => (
+              <line key={v} x1={0} x2={contentW} y1={yAt(v)} y2={yAt(v)} stroke="rgba(255,255,255,0.075)" />
+            ))}
+            {xTicks.map((tick) => (
+              <g key={tick.t}>
+                <line x1={xAt(tick.t)} x2={xAt(tick.t)} y1={PAD.top} y2={bottom} stroke="rgba(255,255,255,0.045)" />
+                <text x={xAt(tick.t)} y={H - 9} textAnchor="middle" className="chart-axis-text">
+                  {tick.label}
+                </text>
+              </g>
+            ))}
+            {fut > 0 && (
+              <g>
+                <line x1={nowX} x2={nowX} y1={PAD.top} y2={bottom} stroke="rgba(255,196,110,0.75)" strokeDasharray="4 4" />
+                <text x={nowX + 5} y={PAD.top + 9} className="chart-axis-text hist-forecast-tag">
+                  Forecast →
+                </text>
+              </g>
+            )}
+
+            <g clipPath={`url(#c-${uid})`}>
+              {series.map((s, si) => {
+                const pts = s.sliced.map((p) => ({ x: xAt(p.t), y: yAt(p.v as number) }));
+                const fpts = s.future.map((p) => ({ x: xAt(p.t), y: yAt(p.v as number) }));
+                if (!pts.length && !fpts.length) return null;
+                if (s.kind === 'bar') {
+                  return (
+                    <g key={s.id} className="hist-bars">
+                      {pts.map((p, i) => (
+                        <rect
+                          key={i}
+                          x={p.x - barW / 2}
+                          y={p.y}
+                          width={barW}
+                          height={Math.max(0, bottom - p.y)}
+                          rx={Math.min(2.5, barW / 2)}
+                          fill={s.color}
+                          opacity={0.88}
+                          style={{ animationDelay: `${Math.min(0.6, i * 0.006)}s` }}
+                        />
+                      ))}
+                      {fpts.map((p, i) => (
+                        <rect
+                          key={`f${i}`}
+                          x={p.x - barW / 2}
+                          y={p.y}
+                          width={barW}
+                          height={Math.max(0, bottom - p.y)}
+                          rx={Math.min(2.5, barW / 2)}
+                          fill="none"
+                          stroke={s.color}
+                          strokeWidth={1.4}
+                          strokeDasharray="3 2.5"
+                          opacity={0.9}
+                        />
+                      ))}
+                    </g>
+                  );
+                }
+                const line = smoothPath(pts);
+                const area = pts.length ? `${line} L ${pts[pts.length - 1].x} ${bottom} L ${pts[0].x} ${bottom} Z` : '';
+                const futLine = fpts.length ? smoothPath(pts.length ? [pts[pts.length - 1], ...fpts] : fpts) : '';
+                return (
+                  <g key={s.id}>
+                    {si === 0 && series.length < 3 && area && <path d={area} fill={`url(#g-${uid}-${s.id})`} className="hist-area" />}
+                    {line && <path d={line} fill="none" stroke={s.color} strokeWidth={si === 0 ? 2.5 : 2} strokeLinecap="round" strokeLinejoin="round" className="hist-line" pathLength={1} />}
+                    {futLine && (
+                      <path d={futLine} fill="none" stroke={s.color} strokeWidth={si === 0 ? 2.5 : 2} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="6 5" opacity={0.9} className="hist-future" />
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+
+            {hoverPoint && (
+              <g>
+                <line x1={xAt(hoverPoint.t)} x2={xAt(hoverPoint.t)} y1={PAD.top} y2={bottom} stroke="rgba(255,255,255,0.32)" strokeDasharray="3 4" />
+                {readout.map(({ s, p }) =>
+                  p && p.v !== null ? (
+                    <circle key={s.id} cx={xAt(p.t)} cy={yAt(p.v)} r="4.4" fill="#0d1b2e" stroke={s.color} strokeWidth="2.4" />
+                  ) : null,
+                )}
+              </g>
+            )}
+            {!isBar && hover === null && series[0]?.sliced.length > 0 && (
+              <circle
+                cx={xAt(series[0].sliced[series[0].sliced.length - 1].t)}
+                cy={yAt(series[0].sliced[series[0].sliced.length - 1].v as number)}
+                r="4"
+                fill={tint}
+                className="hist-dot"
+              />
+            )}
+          </svg>
+        </div>
+      </div>
     </div>
   );
 }
@@ -392,7 +466,7 @@ export function ConditionHistorySheet({
   }, [keyId, place, modelId, units]);
 
   // Back arrow, X, Escape, the phone's back button and a swipe all return to the tiles.
-  usePopup(open, onClose, '.hist-chart');
+  usePopup(open, onClose, '.hist-chart, .hist-scroll');
 
   useEffect(() => {
     if (open) setRange('72h');
@@ -405,7 +479,11 @@ export function ConditionHistorySheet({
   const sliced = useMemo(() => {
     if (!data) return [];
     return data.series
-      .map((s) => ({ ...s, sliced: sliceSeries(s, rangeInfo.hours, rangeInfo.bucketHours, now) }))
+      .map((s) => ({
+        ...s,
+        sliced: sliceSeries(s, rangeInfo.hours, rangeInfo.bucketHours, now),
+        future: sliceFuture(s, rangeInfo.futureHours, rangeInfo.bucketHours, now),
+      }))
       .filter((s) => s.sliced.length > 0);
   }, [data, rangeInfo, now]);
 
@@ -529,6 +607,8 @@ export function ConditionHistorySheet({
                     key={`${keyId}-${range}`}
                     series={sliced}
                     hours={rangeInfo.hours}
+                    futureHours={rangeInfo.futureHours}
+                    showHours={rangeInfo.showHours}
                     now={now}
                     offset={data.utcOffsetSeconds}
                     format={format}

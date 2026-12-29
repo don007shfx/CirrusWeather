@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { ArrowLeft, X } from 'lucide-react';
 import { usePopup } from '../lib/usePopup';
 import type { ThemePreference, UnitPreference } from '../lib/storage';
@@ -10,8 +12,8 @@ interface SettingsViewProps {
   onClose: () => void;
 }
 
-export const APP_VERSION = '1.12.6';
-export const APP_RELEASE_DATE = 'December 28, 2026';
+export const APP_VERSION = '1.13.1';
+export const APP_RELEASE_DATE = 'December 29, 2026';
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
   { value: 'light', label: 'Light' },
@@ -211,6 +213,20 @@ const CREDITS: Array<{ section: string; sources: CreditSource[] }> = [
 
 export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClose }: SettingsViewProps) {
   usePopup(true, onClose, 'input, select, textarea, a');
+  const [visitors, setVisitors] = useState<number | null>(null);
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) return;
+    let alive = true;
+    fetch('https://cirrusweather.360now.uk/visitors.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive && d && typeof d.count === 'number') setVisitors(d.count);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   return (
     <div className="settings-page" role="dialog" aria-modal="true" aria-label="Settings">
@@ -265,7 +281,10 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
         </section>
 
         <section className="panel settings-group">
-          <h2>About</h2>
+          <div className="about-head">
+            <h2>About</h2>
+            {visitors !== null && <span className="about-visitors">Visitors: {visitors.toLocaleString()}</span>}
+          </div>
           <h3 className="about-title">Cirrus Weather</h3>
           <dl className="about-list">
             <div className="about-row">
@@ -313,11 +332,11 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
               <dt>Android APK Download:</dt>
               <dd>
                 <a
-                  href="https://github.com/don007shfx/CirrusWeather/releases/download/v1.12.6/cirrusweather-1.12.6.apk"
+                  href="https://github.com/don007shfx/CirrusWeather/releases"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  https://github.com/don007shfx/CirrusWeather/releases/download/v1.12.6/cirrusweather-1.12.6.apk
+                  https://github.com/don007shfx/CirrusWeather/releases
                 </a>
               </dd>
             </div>
