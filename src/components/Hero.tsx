@@ -254,17 +254,6 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
             <span className="hero-date-day">{dayMonth}</span>
             {year && <span className="hero-date-year">{year}</span>}
           </div>
-          {simple && (
-            <button
-              type="button"
-              className="hero-moon-mini"
-              onClick={() => setMoonOpen(true)}
-              aria-label={`${moon.name}, ${moon.percentLit}% lit. Open moon phases`}
-            >
-              <MoonPhase size={30} illumination={moon.illumination} waxing={moon.waxing} />
-              <span>{moon.percentLit}%</span>
-            </button>
-          )}
         </div>
       </div>
 

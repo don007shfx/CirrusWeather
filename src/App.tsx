@@ -628,10 +628,16 @@ export default function App() {
                     : `Choose a weather sensor for ${place.name}`
                 }
               >
-                {place.name}
-                {(place.admin1 && place.admin1 !== place.name ? place.admin1 : place.country) && (
-                  <span>, {place.admin1 && place.admin1 !== place.name ? place.admin1 : place.country}</span>
-                )}
+                {(() => {
+                  const sub = place.admin1 && place.admin1 !== place.name ? place.admin1 : place.country;
+                  return (
+                    <>
+                      {/* The comma sits in the same text as the city so it never wraps onto the next line. */}
+                      <span className="location-city">{sub ? `${place.name},` : place.name}</span>
+                      {sub && <span className="location-sub">{sub}</span>}
+                    </>
+                  );
+                })()}
                 <ChevronRight size={18} aria-hidden="true" />
               </button>
             </h2>

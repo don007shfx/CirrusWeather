@@ -235,14 +235,20 @@ export function ForecastView({ data, model, units, accuracy, onOpenModel, timeFo
   const hours = useMemo(() => buildHours(data, historyDate), [data, historyDate]);
   const safeHour = Math.min(Math.max(selectedHour, 0), Math.max(hours.length - 1, 0));
 
-  const changeHorizon = (next: Horizon) => {
-    if (horizon === next) {
-      // Pressing the active range again scrolls up to the Temperature trend on phones.
+  const scrollToTrend = () => {
+    // Every press of 7 days, 2 weeks or longer scrolls up to the Temperature trend on phones.
+    window.setTimeout(() => {
       const panel = trendRef.current;
       if (panel && window.matchMedia('(max-width: 700px)').matches) {
         const top = panel.getBoundingClientRect().top + window.scrollY - 12;
         window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
       }
+    }, 60);
+  };
+
+  const changeHorizon = (next: Horizon) => {
+    if (horizon === next) {
+      scrollToTrend();
       return;
     }
     setHorizon(next);
@@ -250,6 +256,7 @@ export function ForecastView({ data, model, units, accuracy, onOpenModel, timeFo
     setHistoryDaysAgo(1);
     setPastSelected(next - 1);
     setSelectedHour(12);
+    scrollToTrend();
   };
 
   const changeHistoryMode = (next: HistoryMode) => {

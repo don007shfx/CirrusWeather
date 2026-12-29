@@ -6203,3 +6203,20 @@ button.stat-card:focus-visible {
 }
 .moon-strip button { touch-action: pan-y; }
 .moon-strip { touch-action: pan-y; }
+
+/* 1.12.2: keep the comma with the city name when the region wraps to a second line. */
+.location-name-btn .location-city { white-space: nowrap; margin-right: 0.28em; color: inherit; font-weight: inherit; }
+.location-name-btn .location-sub { color: var(--text-2); font-weight: 450; }
+
+/* 1.12.2: Moon page scrolls reliably: fixed height, no scroll anchoring jumps, vertical pan everywhere. */
+.moon-sheet {
+  height: 92dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  overflow-anchor: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+.moon-sheet * { overflow-anchor: none; }
+.moon-hour, .moon-hour input[type='range'], .moon-sky, .moon-sky svg { touch-action: pan-y; }
