@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
+import { usePopup } from '../lib/usePopup';
 import type { ThemePreference, UnitPreference } from '../lib/storage';
 
 interface SettingsViewProps {
@@ -10,7 +10,7 @@ interface SettingsViewProps {
   onClose: () => void;
 }
 
-export const APP_VERSION = '1.12.0';
+export const APP_VERSION = '1.12.1';
 export const APP_RELEASE_DATE = 'December 28, 2026';
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
@@ -210,13 +210,7 @@ const CREDITS: Array<{ section: string; sources: CreditSource[] }> = [
 ];
 
 export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClose }: SettingsViewProps) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  usePopup(true, onClose, 'input, select, textarea, a');
 
   return (
     <div className="settings-page" role="dialog" aria-modal="true" aria-label="Settings">
@@ -228,6 +222,9 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
           <span className="eyebrow">Cirrus</span>
           <h1>Settings</h1>
         </div>
+        <button type="button" className="icon-btn settings-close" onClick={onClose} aria-label="Close settings">
+          <X size={19} />
+        </button>
       </div>
 
       <div className="settings-body">
@@ -316,11 +313,11 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
               <dt>Android APK Download:</dt>
               <dd>
                 <a
-                  href="https://github.com/don007shfx/CirrusWeather/releases/download/v1.12.0/cirrusweather-1.12.0.apk"
+                  href="https://github.com/don007shfx/CirrusWeather/releases/download/v1.12.1/cirrusweather-1.12.0.apk"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  https://github.com/don007shfx/CirrusWeather/releases/download/v1.12.0/cirrusweather-1.12.0.apk
+                  https://github.com/don007shfx/CirrusWeather/releases/download/v1.12.1/cirrusweather-1.12.0.apk
                 </a>
               </dd>
             </div>

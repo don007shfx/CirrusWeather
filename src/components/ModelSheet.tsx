@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { ArrowLeft, Check, X } from 'lucide-react';
 import { accuracyColor, fetchForecastAccuracy } from '../lib/extras';
 import { MODELS, type ModelId } from '../lib/models';
-import { useSwipeLeftDismiss } from '../lib/swipeDismiss';
+import { usePopup } from '../lib/usePopup';
 import { hexToRgba } from '../lib/weather';
 
 interface ModelSheetProps {
@@ -24,7 +24,7 @@ function accuracyKey(latitude: number, longitude: number, modelId: ModelId): str
 }
 
 export function ModelSheet({ open, modelId, placeName, latitude, longitude, onClose, onSelect }: ModelSheetProps) {
-  useSwipeLeftDismiss(open, onClose);
+  usePopup(open, onClose);
   const [accuracyByModel, setAccuracyByModel] = useState<Partial<Record<ModelId, number | null>>>({});
 
   useEffect(() => {
@@ -54,19 +54,6 @@ export function ModelSheet({ open, modelId, placeName, latitude, longitude, onCl
     };
   }, [open, latitude, longitude]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -76,6 +63,9 @@ export function ModelSheet({ open, modelId, placeName, latitude, longitude, onCl
       <div className="model-sheet">
         <div className="sheet-grabber" aria-hidden="true" />
         <div className="sheet-head">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Back">
+            <ArrowLeft size={20} />
+          </button>
           <div>
             <span className="eyebrow">Forecast model</span>
             <h2>Which model should predict?</h2>

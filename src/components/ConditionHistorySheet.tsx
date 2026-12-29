@@ -1,3 +1,4 @@
+import { usePopup } from '../lib/usePopup';
 import { createPortal } from 'react-dom';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
@@ -391,51 +392,7 @@ export function ConditionHistorySheet({
   }, [keyId, place, modelId, units]);
 
   // Back arrow, X, Escape, the phone's back button and a swipe all return to the tiles.
-  useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.history.pushState({ cirrusHistory: true }, '');
-    let closedByPop = false;
-    const onPop = () => {
-      closedByPop = true;
-      onClose();
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('popstate', onPop);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('popstate', onPop);
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
-      if (!closedByPop && window.history.state?.cirrusHistory) window.history.back();
-    };
-  }, [open, onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    let start: { x: number; y: number; id: number; ignore: boolean } | null = null;
-    const onDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
-      start = { x: event.clientX, y: event.clientY, id: event.pointerId, ignore: Boolean(target?.closest?.('.hist-chart')) };
-    };
-    const onUp = (event: PointerEvent) => {
-      if (!start || start.id !== event.pointerId) return;
-      const dx = event.clientX - start.x;
-      const dy = event.clientY - start.y;
-      const ignore = start.ignore;
-      start = null;
-      if (!ignore && Math.abs(dx) >= 70 && Math.abs(dx) > Math.abs(dy) * 1.4) onClose();
-    };
-    window.addEventListener('pointerdown', onDown, true);
-    window.addEventListener('pointerup', onUp, true);
-    return () => {
-      window.removeEventListener('pointerdown', onDown, true);
-      window.removeEventListener('pointerup', onUp, true);
-    };
-  }, [open, onClose]);
+  usePopup(open, onClose, '.hist-chart');
 
   useEffect(() => {
     if (open) setRange('72h');

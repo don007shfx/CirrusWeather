@@ -1,7 +1,6 @@
-import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
-import { useSwipeLeftDismiss } from '../lib/swipeDismiss';
+import { ArrowLeft, X } from 'lucide-react';
+import { usePopup } from '../lib/usePopup';
 import { formatClockRange, type GoldenDay, type TimeFormat } from '../lib/weather';
 
 export interface GoldenScheduleDay extends GoldenDay {
@@ -19,21 +18,8 @@ interface GoldenHourSheetProps {
 }
 
 export function GoldenHourSheet({ open, schedule, timeFormat, placeName, onClose }: GoldenHourSheetProps) {
-  useSwipeLeftDismiss(open, onClose);
+  usePopup(open, onClose);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -43,6 +29,9 @@ export function GoldenHourSheet({ open, schedule, timeFormat, placeName, onClose
       <div className="golden-sheet">
         <div className="sheet-grabber" aria-hidden="true" />
         <div className="sheet-head">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Back">
+            <ArrowLeft size={20} />
+          </button>
           <div>
             <span className="eyebrow">Golden hour</span>
             <h2>Daily schedule</h2>

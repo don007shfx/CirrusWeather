@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { ChevronRight, Clock3, LocateFixed, MapPin, Search, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Clock3, LocateFixed, MapPin, Search, Trash2, X } from 'lucide-react';
 import { searchPlaces, type Place, type Units } from '../lib/api';
 import {
   clearRecents,
@@ -9,7 +9,7 @@ import {
   savePopular,
   saveRecent,
 } from '../lib/storage';
-import { useSwipeLeftDismiss } from '../lib/swipeDismiss';
+import { usePopup } from '../lib/usePopup';
 import { tempText } from '../lib/units';
 
 interface SearchOverlayProps {
@@ -85,7 +85,7 @@ export function SearchOverlay({ open, locating, units, onClose, onSelect, onUseC
   const tempCacheRef = useRef<Record<string, number | null>>({});
 
   // A left swipe on the search sheet closes it (rows and place tiles keep their own gestures).
-  useSwipeLeftDismiss(open, onClose, '.place-row.swipeable, .quick-place, input');
+  usePopup(open, onClose, '.place-row.swipeable, .quick-place, input');
 
   useEffect(() => {
     if (!open) return;
@@ -106,16 +106,8 @@ export function SearchOverlay({ open, locating, units, onClose, onSelect, onUseC
     swipeRef.current = null;
     pressRef.current = null;
     const timer = window.setTimeout(() => inputRef.current?.focus(), 180);
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
       pressRef.current = null;
       swipeRef.current = null;
     };
@@ -412,7 +404,10 @@ export function SearchOverlay({ open, locating, units, onClose, onSelect, onUseC
       <div className="overlay-backdrop" onClick={onClose} />
       <div className="search-panel">
         <div className="search-head">
-          <div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Back">
+            <ArrowLeft size={20} />
+          </button>
+          <div className="search-head-title">
             <span className="eyebrow">Places</span>
             <h2>Search weather</h2>
           </div>

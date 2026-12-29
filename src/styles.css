@@ -6186,3 +6186,20 @@ button.stat-card:focus-visible {
 .moon-sheet > * { flex-shrink: 0; }
 .moon-stats .hist-stat { display: flex; flex-direction: column; gap: 2px; }
 .map-place-tag.is-tap { pointer-events: auto; cursor: pointer; }
+
+
+/* Popups: back arrow, title and X on one row; the header stays in view while a tall sheet scrolls. */
+.sheet-head > div:first-child { flex: 1; }
+.search-head-title { flex: 1; min-width: 0; }
+.search-head { align-items: flex-start; }
+.settings-head > div { flex: 1; min-width: 0; }
+.history-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: inherit;
+  padding-top: 8px;
+  padding-bottom: 6px;
+}
+.moon-strip button { touch-action: pan-y; }
+.moon-strip { touch-action: pan-y; }

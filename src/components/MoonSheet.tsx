@@ -6,6 +6,7 @@ import { moonInfo } from '../lib/moon';
 import { localClockAt, moonAltAz, offsetSecondsForDate } from '../lib/sky';
 import { formatClockTime, type TimeFormat } from '../lib/weather';
 import { MoonPhase } from './Moon';
+import { usePopup } from '../lib/usePopup';
 
 interface MoonSheetProps {
   open: boolean;
@@ -84,8 +85,8 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
   const [hour, setHour] = useState(12);
   const [slide, setSlide] = useState<'next' | 'prev' | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  const stripRef = useRef<HTMLDivElement>(null);
+  const stripSwiped = useRef(false);
   const goRef = useRef<(d: 1 | -1) => void>(() => undefined);
 
   const localHourNow = () => {
@@ -127,30 +128,17 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
 
   goRef.current = go;
 
-  // Close handling: back button, Escape, scroll lock.
+  // Back arrow, X, Escape, phone back button and a left swipe outside the moon all close the sheet.
+  usePopup(open, onClose, '.moon-stage, .moon-strip, .moon-hour');
+
   useEffect(() => {
     if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.history.pushState({ cirrusMoon: true }, '');
-    let closedByPop = false;
-    const onPop = () => {
-      closedByPop = true;
-      closeRef.current();
-    };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeRef.current();
       if (event.key === 'ArrowLeft') goRef.current(-1);
       if (event.key === 'ArrowRight') goRef.current(1);
     };
-    window.addEventListener('popstate', onPop);
     window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('popstate', onPop);
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
-      if (!closedByPop && window.history.state?.cirrusMoon) window.history.back();
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
   // Swipe sideways on the moon or the sky to change the day or hour.
@@ -176,6 +164,39 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
       el.removeEventListener('pointerup', onUp);
     };
   }, [open, go, mode]);
+
+  // Swipe the seven small moons to page through the days a week at a time.
+  useEffect(() => {
+    if (!open) return;
+    const el = stripRef.current;
+    if (!el) return;
+    let start: { x: number; y: number; id: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      stripSwiped.current = false;
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!start || start.id !== e.pointerId) return;
+      const dx = e.clientX - start.x;
+      const dy = e.clientY - start.y;
+      start = null;
+      if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        stripSwiped.current = true;
+        const dir = dx < 0 ? 1 : -1;
+        setSlide(dir === 1 ? 'next' : 'prev');
+        setOffset((o) => Math.min(MAX_OFFSET, Math.max(MIN_OFFSET, o + dir * 7)));
+        window.setTimeout(() => {
+          stripSwiped.current = false;
+        }, 80);
+      }
+    };
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointerup', onUp);
+    return () => {
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointerup', onUp);
+    };
+  }, [open]);
 
   const date = addDays(todayDate, offset);
   const track = useMemo(
@@ -225,42 +246,94 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
     return { o, d, k, info: moonInfo(new Date(noon * 1000)), ok: o >= MIN_OFFSET && o <= MAX_OFFSET };
   });
 
-  // Sky arc geometry.
+  // Sky arc geometry. The whole day is one continuous curve: bright while the moon is up,
+  // faint and dashed below the horizon, so the line never breaks into pieces.
   const W = 340;
   const H = 168;
   const base = 138;
   const top = 22;
   const facing = southern ? 0 : 180;
-  const xOf = (az: number) => {
-    const rel = ((az - facing + 540) % 360) - 180;
-    return 20 + (0.5 + Math.max(-1.1, Math.min(1.1, rel / 270))) * (W - 40);
-  };
-  const altScale = Math.min(90, Math.max(38, (track.peak?.alt ?? 0) + 10));
-  const yOf = (alt: number) => base - (Math.max(alt, -12) / altScale) * (base - top);
-  const segments: string[] = [];
-  let cur: TrackPoint[] = [];
-  for (const p of track.points) {
-    if (p.alt > HORIZON_ALT) cur.push(p);
-    else if (cur.length) {
-      segments.push(cur.map((q, i) => `${i ? 'L' : 'M'}${xOf(q.az).toFixed(1)} ${yOf(q.alt).toFixed(1)}`).join(' '));
-      cur = [];
+  // Unwrap the bearing so a moon crossing the far side of the sky does not jump across the chart.
+  const rels: number[] = [];
+  track.points.forEach((p, i) => {
+    const wrapped = ((p.az - facing + 540) % 360) - 180;
+    if (i === 0) rels.push(wrapped);
+    else {
+      let r = wrapped;
+      const prevRel = rels[i - 1];
+      while (r - prevRel > 180) r -= 360;
+      while (r - prevRel < -180) r += 360;
+      rels.push(r);
     }
+  });
+  let half = 135;
+  track.points.forEach((p, i) => {
+    if (p.alt > HORIZON_ALT) half = Math.max(half, Math.abs(rels[i]) + 12);
+  });
+  const xOfRel = (rel: number) => 20 + (0.5 + rel / (2 * half)) * (W - 40);
+  const altScale = Math.min(90, Math.max(38, (track.peak?.alt ?? 0) + 10));
+  const yOf = (alt: number) =>
+    alt >= 0 ? base - (alt / altScale) * (base - top) : base + (Math.min(-alt, 40) / 40) * 9;
+  const sample = (t: number) => {
+    const n = track.points.length - 1;
+    const f = Math.min(n, Math.max(0, (t - track.dayStart) / 600));
+    const i = Math.min(n - 1, Math.floor(f));
+    const u = f - i;
+    const p0 = track.points[i];
+    const p1 = track.points[i + 1];
+    return { rel: rels[i] + (rels[i + 1] - rels[i]) * u, alt: p0.alt + (p1.alt - p0.alt) * u };
+  };
+  // Build up/down pieces that share their end points, so they join without gaps.
+  const upPaths: string[] = [];
+  const downPaths: string[] = [];
+  {
+    let curUp: boolean | null = null;
+    let cur: string[] = [];
+    const flush = () => {
+      if (cur.length > 1) (curUp ? upPaths : downPaths).push(cur.join(' '));
+      cur = [];
+    };
+    const pt = (rel: number, alt: number, first: boolean) =>
+      `${first ? 'M' : 'L'}${xOfRel(rel).toFixed(1)} ${yOf(alt).toFixed(1)}`;
+    track.points.forEach((p, i) => {
+      const isUp = p.alt > HORIZON_ALT;
+      if (curUp === null) curUp = isUp;
+      if (isUp !== curUp) {
+        const q = track.points[i - 1];
+        const u = (HORIZON_ALT - q.alt) / (p.alt - q.alt);
+        const relX = rels[i - 1] + (rels[i] - rels[i - 1]) * u;
+        cur.push(pt(relX, HORIZON_ALT, cur.length === 0));
+        flush();
+        curUp = isUp;
+        cur.push(pt(relX, HORIZON_ALT, true));
+      }
+      cur.push(pt(rels[i], p.alt, cur.length === 0));
+    });
+    flush();
   }
-  if (cur.length) segments.push(cur.map((q, i) => `${i ? 'L' : 'M'}${xOf(q.az).toFixed(1)} ${yOf(q.alt).toFixed(1)}`).join(' '));
-
   const marker = (t: number | null) => {
     if (t === null) return null;
-    const a = moonAltAz(t, latitude, longitude);
-    return { x: xOf(a.azimuth), y: yOf(a.altitude) };
+    const s2 = sample(t);
+    return { x: xOfRel(s2.rel), y: yOf(Math.max(0, s2.alt)) };
   };
   const riseM = marker(track.rise);
   const setM = marker(track.set);
-  const peakM = track.peak ? { x: xOf(track.peak.az), y: yOf(track.peak.alt) } : null;
-  const nowM = { x: xOf(pos.az), y: yOf(pos.alt) };
-
-  const dirLabels = southern
-    ? [{ t: 'W', az: 270 }, { t: 'N', az: 0 }, { t: 'E', az: 90 }]
-    : [{ t: 'E', az: 90 }, { t: 'S', az: 180 }, { t: 'W', az: 270 }];
+  const peakM = track.peak ? { x: xOfRel(sample(track.peak.t).rel), y: yOf(track.peak.alt) } : null;
+  const nowS = sample(instant);
+  const nowM = { x: xOfRel(nowS.rel), y: yOf(pos.alt) };
+  const compass = southern
+    ? [{ t: 'E', az: 90 }, { t: 'N', az: 0 }, { t: 'W', az: 270 }, { t: 'S', az: 180 }]
+    : [{ t: 'E', az: 90 }, { t: 'S', az: 180 }, { t: 'W', az: 270 }, { t: 'N', az: 0 }];
+  const dirLabels = compass
+    .map((c) => {
+      let rel = ((c.az - facing + 540) % 360) - 180;
+      // Put a bearing on whichever side the day's curve actually uses.
+      const mid = rels.length ? rels[Math.floor(rels.length / 2)] : 0;
+      while (rel - mid > 180) rel -= 360;
+      while (rel - mid < -180) rel += 360;
+      return { t: c.t, x: xOfRel(rel), inside: Math.abs(rel) <= half };
+    })
+    .filter((c) => c.inside);
 
   if (!open) return null;
 
@@ -351,12 +424,15 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
             <line x1="8" x2={W - 8} y1={base} y2={base} stroke="rgba(255,255,255,0.28)" />
             <rect x="8" y={base} width={W - 16} height={H - base - 6} rx="8" fill="rgba(0,0,0,0.22)" />
             {dirLabels.map((d) => (
-              <text key={d.t} x={xOf(d.az)} y={base + 17} textAnchor="middle" className="moon-dir">
+              <text key={d.t} x={d.x} y={base + 17} textAnchor="middle" className="moon-dir">
                 {d.t}
               </text>
             ))}
-            {segments.map((d, i) => (
-              <path key={i} d={d} fill="none" stroke="#bcd6ff" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="1 5.5" opacity="0.9" />
+            {downPaths.map((d, i) => (
+              <path key={`d${i}`} d={d} fill="none" stroke="#8aa4d6" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="2 4" opacity="0.4" />
+            ))}
+            {upPaths.map((d, i) => (
+              <path key={`u${i}`} d={d} fill="none" stroke="#bcd6ff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" opacity="0.95" />
             ))}
             {riseM && (
               <g>
@@ -399,7 +475,7 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
           )}
         </div>
 
-        <div className="moon-strip" aria-label="Neighbouring days">
+        <div className="moon-strip" aria-label="Neighbouring days" ref={stripRef}>
           {strip.map((s) => (
             <button
               key={s.o}
@@ -407,6 +483,7 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
               disabled={!s.ok}
               className={s.k === 0 ? 'is-active' : ''}
               onClick={() => {
+                if (stripSwiped.current) return;
                 setSlide(s.k > 0 ? 'next' : 'prev');
                 setOffset(s.o);
               }}
@@ -424,7 +501,7 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
           <button type="button" onClick={() => jump('new')}>Next new moon</button>
         </div>
         <p className="history-place moon-hint">
-          Swipe the moon sideways or use the arrows. Range: two months back to six months ahead. Times for {data.place.name}; the moon is shown as seen in the {southern ? 'southern' : 'northern'} sky.
+          Swipe the moon sideways or use the arrows; swipe the small moons to move a week. Swipe left anywhere else, or use the back arrow, X or your phone's back button, to close. Range: two months back to six months ahead. Times for {data.place.name}; the moon is shown as seen in the {southern ? 'southern' : 'northern'} sky.
         </p>
       </div>
     </div>,

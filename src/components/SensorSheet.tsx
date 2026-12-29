@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { ArrowLeft, Check, X } from 'lucide-react';
 import type { Units } from '../lib/api';
 import { fetchSensors, type WeatherSensor } from '../lib/sensors';
-import { useSwipeLeftDismiss } from '../lib/swipeDismiss';
+import { usePopup } from '../lib/usePopup';
 import { tempText, tempUnitLabel } from '../lib/units';
 
 interface SensorSheetProps {
@@ -50,7 +50,7 @@ export function SensorSheet({
   onSelect,
   onSelectModel,
 }: SensorSheetProps) {
-  useSwipeLeftDismiss(open, onClose);
+  usePopup(open, onClose);
   const [sensors, setSensors] = useState<WeatherSensor[] | null>(null);
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => Date.now());
@@ -86,19 +86,6 @@ export function SensorSheet({
     };
   }, [open, latitude, longitude, countryCode, placeName]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -113,6 +100,9 @@ export function SensorSheet({
       <div className="model-sheet sensor-sheet">
         <div className="sheet-grabber" aria-hidden="true" />
         <div className="sheet-head">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Back">
+            <ArrowLeft size={20} />
+          </button>
           <div>
             <span className="eyebrow">Weather sensors</span>
             <h2>Pick a source</h2>
