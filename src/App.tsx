@@ -393,7 +393,10 @@ export default function App() {
     let startY: number | null = null;
 
     const onStart = (event: TouchEvent) => {
-      if (overlayOpenRef.current || event.touches.length !== 1) {
+      // Never pull-to-refresh from inside any popup (Moon, 14-day schedule, golden hour, history...):
+      // those scroll on their own and the page behind them is locked.
+      const inPopup = Boolean((event.target as Element | null)?.closest?.('.overlay, [role="dialog"]'));
+      if (overlayOpenRef.current || inPopup || document.body.style.overflow === 'hidden' || event.touches.length !== 1) {
         startY = null;
         return;
       }
