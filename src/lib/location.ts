@@ -10,10 +10,19 @@ export interface Coords {
  * Reads the device position. Uses the native Android plugin in the app build,
  * and the browser geolocation API on the web.
  */
-export async function getDevicePosition(): Promise<Coords> {
+export async function getDevicePosition(askPermission = true): Promise<Coords> {
+  if (!askPermission && !Capacitor.isNativePlatform()) {
+    // Quiet check: never trigger the browser prompt, only read when already allowed.
+    const state = await navigator.permissions?.query({ name: 'geolocation' as PermissionName }).then(
+      (result) => result.state,
+      () => 'unknown',
+    );
+    if (state !== 'granted') throw new Error('Location permission was not granted.');
+  }
   if (Capacitor.isNativePlatform()) {
     const permissions = await Geolocation.checkPermissions();
     if (permissions.location !== 'granted') {
+      if (!askPermission) throw new Error('Location permission was not granted.');
       const requested = await Geolocation.requestPermissions();
       if (requested.location !== 'granted') {
         throw new Error('Location permission was not granted.');

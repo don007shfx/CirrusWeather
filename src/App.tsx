@@ -221,14 +221,20 @@ export default function App() {
   /* ---------------- Refresh a saved GPS place in the background ---------------- */
   useEffect(() => {
     const initial = place;
-    if (!initial || initial.source !== 'gps') return;
+    if (!initial || (initial.source !== 'gps' && initial.source !== 'ip' && initial.source !== 'default')) return;
+    // A place found from the IP address (or the default) is only a stand-in:
+    // switch to the real position as soon as location permission has been given,
+    // without asking for it again.
+    const approximate = initial.source !== 'gps';
     let cancelled = false;
     (async () => {
       try {
-        const coords = await getDevicePosition();
+        const coords = await getDevicePosition(!approximate);
         if (cancelled || manualPlaceRef.current) return;
         const moved =
-          Math.abs(coords.latitude - initial.latitude) > 0.005 || Math.abs(coords.longitude - initial.longitude) > 0.005;
+          approximate ||
+          Math.abs(coords.latitude - initial.latitude) > 0.005 ||
+          Math.abs(coords.longitude - initial.longitude) > 0.005;
         if (!moved) return;
         const resolved = await placeFromCoords(coords.latitude, coords.longitude, 'gps');
         if (cancelled || manualPlaceRef.current) return;

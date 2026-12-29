@@ -303,75 +303,109 @@ export async function fetchLastYearForecast(
  * (ERA5, 1940 to yesterday). Loaded separately from the other extras because
  * the full daily series is much larger than one year's archive request.
  */
-const recordCache = new Map<string, RecordTemps>();
+type RecordTable = { built: number; days: Record<string, RecordTemps> };
+const recordTables = new Map<string, RecordTable>();
+const recordLoads = new Map<string, Promise<RecordTable | null>>();
+const RECORD_TABLE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Loads 1940 to endDate in four parallel slices and keeps every month-day's record. */
+async function buildRecordTable(
+  latitude: number,
+  longitude: number,
+  endDate: string,
+): Promise<RecordTable | null> {
+  const endYear = Number(endDate.slice(0, 4));
+  const slices: Array<[string, string]> = [];
+  const step = Math.ceil((endYear - 1940 + 1) / 4);
+  for (let from = 1940; from <= endYear; from += step) {
+    const to = Math.min(from + step - 1, endYear);
+    slices.push([`${from}-01-01`, to === endYear ? endDate : `${to}-12-31`]);
+  }
+  try {
+    const parts = await Promise.all(
+      slices.map(async ([start, end]) => {
+        const params = new URLSearchParams({
+          latitude: latitude.toFixed(4),
+          longitude: longitude.toFixed(4),
+          start_date: start,
+          end_date: end,
+          daily: 'temperature_2m_max,temperature_2m_min',
+          timezone: 'auto',
+        });
+        const response = await fetch(`https://archive-api.open-meteo.com/v1/archive?${params.toString()}`);
+        if (!response.ok) throw new Error(String(response.status));
+        return (await response.json()) as {
+          daily?: {
+            time?: string[];
+            temperature_2m_max?: Array<number | null>;
+            temperature_2m_min?: Array<number | null>;
+          };
+        };
+      }),
+    );
+    const days: Record<string, RecordTemps> = {};
+    for (const raw of parts) {
+      const times = raw.daily?.time ?? [];
+      const highs = raw.daily?.temperature_2m_max ?? [];
+      const lows = raw.daily?.temperature_2m_min ?? [];
+      for (let i = 0; i < times.length; i += 1) {
+        const md = times[i].slice(5, 10);
+        const date = times[i].slice(0, 10);
+        const hi = highs[i];
+        const lo = lows[i];
+        const entry = days[md] ?? { high: -Infinity, highDate: '', low: Infinity, lowDate: '' };
+        if (typeof hi === 'number' && Number.isFinite(hi) && hi >= entry.high) {
+          entry.high = hi;
+          entry.highDate = date;
+        }
+        if (typeof lo === 'number' && Number.isFinite(lo) && lo <= entry.low) {
+          entry.low = lo;
+          entry.lowDate = date;
+        }
+        days[md] = entry;
+      }
+    }
+    for (const md of Object.keys(days)) {
+      if (!days[md].highDate || !days[md].lowDate) delete days[md];
+    }
+    if (Object.keys(days).length < 300) return null;
+    return { built: Date.now(), days };
+  } catch {
+    return null;
+  }
+}
 
 export async function fetchRecordTemps(
   latitude: number,
   longitude: number,
   localDate: string,
-  signal?: AbortSignal,
+  _signal?: AbortSignal,
 ): Promise<RecordTemps | null> {
   const monthDay = localDate.slice(5, 10);
   const [year, month, day] = localDate.slice(0, 10).split('-').map(Number);
   if (!monthDay || !Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
-  const cacheKey = `${latitude.toFixed(2)},${longitude.toFixed(2)},${monthDay}`;
-  const cached = recordCache.get(cacheKey);
-  if (cached) return cached;
-  // Saved on the device for the year: the archive only adds one new day at a time.
-  const storeKey = `cw-records:${cacheKey}`;
-  const stored = readStored<RecordTemps & { year: number }>(storeKey);
-  if (stored && stored.year === year) {
-    recordCache.set(cacheKey, stored);
-    return stored;
-  }
-  try {
+  const locKey = `${latitude.toFixed(2)},${longitude.toFixed(2)}`;
+  // Every month-day's record is kept on the device, so a new day needs no new lookup.
+  const storeKey = `cw-recordtable:${locKey}`;
+  let table = recordTables.get(locKey) ?? readStored<RecordTable>(storeKey) ?? undefined;
+  if (table) recordTables.set(locKey, table);
+  const fresh = table !== undefined && Date.now() - table.built < RECORD_TABLE_MAX_AGE_MS;
+  if (!fresh && !recordLoads.has(locKey)) {
     // Use complete days only: the archive has no finished value for today.
     const endDate = new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
-    const params = new URLSearchParams({
-      latitude: latitude.toFixed(4),
-      longitude: longitude.toFixed(4),
-      start_date: '1940-01-01',
-      end_date: endDate,
-      daily: 'temperature_2m_max,temperature_2m_min',
-      timezone: 'auto',
+    const load = buildRecordTable(latitude, longitude, endDate).then((built) => {
+      recordLoads.delete(locKey);
+      if (built) {
+        recordTables.set(locKey, built);
+        writeStored(storeKey, built);
+      }
+      return built;
     });
-    const response = await fetch(`https://archive-api.open-meteo.com/v1/archive?${params.toString()}`, { signal });
-    if (!response.ok) return null;
-    const raw = (await response.json()) as {
-      daily?: {
-        time?: string[];
-        temperature_2m_max?: Array<number | null>;
-        temperature_2m_min?: Array<number | null>;
-      };
-    };
-    const times = raw.daily?.time ?? [];
-    const highs = raw.daily?.temperature_2m_max ?? [];
-    const lows = raw.daily?.temperature_2m_min ?? [];
-    let high = -Infinity;
-    let highDate = '';
-    let low = Infinity;
-    let lowDate = '';
-    for (let i = 0; i < times.length; i += 1) {
-      if (times[i].slice(5, 10) !== monthDay) continue;
-      const hi = highs[i];
-      const lo = lows[i];
-      if (typeof hi === 'number' && Number.isFinite(hi) && hi >= high) {
-        high = hi;
-        highDate = times[i].slice(0, 10);
-      }
-      if (typeof lo === 'number' && Number.isFinite(lo) && lo <= low) {
-        low = lo;
-        lowDate = times[i].slice(0, 10);
-      }
-    }
-    if (!highDate || !lowDate) return null;
-    const result: RecordTemps = { high, highDate, low, lowDate };
-    recordCache.set(cacheKey, result);
-    writeStored(storeKey, { ...result, year });
-    return result;
-  } catch {
-    return null;
+    recordLoads.set(locKey, load);
   }
+  // A saved table that is only a little old is shown at once while it refreshes.
+  if (!table) table = (await recordLoads.get(locKey)) ?? undefined;
+  return table?.days[monthDay] ?? null;
 }
 
 /* ------------------------------------------------------------------ */
