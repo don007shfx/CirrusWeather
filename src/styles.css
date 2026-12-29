@@ -6153,7 +6153,7 @@ button.stat-card:focus-visible {
 
 .moon-sheet { background: linear-gradient(180deg, #0c1730 0%, #070d1b 100%); }
 
-.moon-mode { grid-template-columns: repeat(2, 1fr); }
+.moon-mode { grid-template-columns: repeat(3, 1fr); }
 
 .moon-stage {
   position: relative;
@@ -6343,3 +6343,38 @@ button.stat-card:focus-visible {
 .about-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .about-head h2 { margin: 0; }
 .about-visitors { font-size: 12.5px; font-weight: 600; color: var(--text-muted, inherit); text-align: right; white-space: nowrap; }
+
+/* Moon events list */
+.moon-events { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.moon-ev-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; flex-wrap: wrap; }
+.moon-ev-back, .moon-ev-show {
+  display: inline-flex; align-items: center; gap: 4px; padding: 7px 12px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer;
+}
+.moon-ev-show { margin-top: 6px; padding: 5px 10px; font-size: 11.5px; }
+.moon-ev-years { display: flex; gap: 4px; }
+.moon-ev-years button {
+  padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  color: var(--text-2); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
+}
+.moon-ev-years button.is-active { border-color: #bcd6ff; color: var(--text); background: var(--surface-2); }
+.moon-ev-scroll { overflow-y: auto; max-height: min(62vh, 560px); padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+.moon-ev-list { list-style: none; margin: 0; padding: 0 14px; display: flex; flex-direction: column; gap: 8px; }
+.moon-ev { display: flex; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); position: relative; }
+.moon-ev.is-past { opacity: 0.55; }
+.moon-ev.is-next { border-color: #bcd6ff; box-shadow: 0 0 0 1px rgba(188, 214, 255, 0.4); }
+.moon-ev-icon { flex: 0 0 38px; display: flex; align-items: flex-start; justify-content: center; padding-top: 2px; }
+.moon-ev-sun { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle, #1a1a1a 55%, #ffc56e 58%, rgba(255, 197, 110, 0.2) 80%); }
+.moon-ev-body { min-width: 0; flex: 1; }
+.moon-ev-body strong { display: block; font-size: 15px; }
+.moon-ev-date { font-size: 12px; color: var(--text-2); display: flex; gap: 8px; align-items: center; }
+.moon-ev-date b { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: #bcd6ff; color: #0b1426; }
+.moon-ev-body p { margin: 4px 0 0; font-size: 12px; color: var(--text-2); line-height: 1.4; }
+.moon-ev-body p.moon-ev-vis { color: var(--text); }
+.moon-ev-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.moon-tag { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(188, 214, 255, 0.16); color: #cfe0ff; }
+.moon-tag-blood-moon { background: rgba(200, 50, 40, 0.3); color: #ffb3a8; }
+.moon-tag-supermoon { background: rgba(255, 197, 110, 0.25); color: #ffd99a; }
+.moon-tag-blue-moon { background: rgba(80, 130, 255, 0.3); color: #b5ccff; }
+.moon-ev-scroll { position: relative; }
+.moon-ev-body p.moon-ev-why { color: var(--text-muted, var(--text-2)); font-style: italic; }

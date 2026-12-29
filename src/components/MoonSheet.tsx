@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { ForecastData } from '../lib/api';
 import { moonInfo } from '../lib/moon';
+import { moonEvents, type MoonEvent } from '../lib/moonEvents';
 import { localClockAt, moonAltAz, offsetSecondsForDate } from '../lib/sky';
 import { formatClockTime, type TimeFormat } from '../lib/weather';
 import { MoonPhase } from './Moon';
@@ -80,7 +81,11 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
   const tz = data.timezone;
   const todayDate = data.daily.time[data.todayIndex] ?? new Date().toISOString().slice(0, 10);
 
-  const [mode, setMode] = useState<'daily' | 'hourly'>('daily');
+  const [mode, setMode] = useState<'daily' | 'hourly' | 'events'>('daily');
+  const [evYear, setEvYear] = useState<'all' | 2026 | 2027 | 2028>('all');
+  const nextEvRef = useRef<HTMLLIElement>(null);
+  const evScrollRef = useRef<HTMLDivElement>(null);
+  const [focusTick, setFocusTick] = useState(0);
   const [offset, setOffset] = useState(0);
   const [hour, setHour] = useState(12);
   const [slide, setSlide] = useState<'next' | 'prev' | null>(null);
@@ -196,7 +201,51 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointerup', onUp);
     };
-  }, [open]);
+  }, [open, mode]);
+
+  const events = useMemo(() => moonEvents(tz), [tz]);
+  const nowMs = Date.now();
+  const nextEventT = events.find((e) => e.t >= nowMs)?.t ?? null;
+  const yearOf = (t: number) => Number(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric' }).format(new Date(t)));
+  const shownEvents = events.filter((e) => evYear === 'all' || yearOf(e.t) === evYear);
+
+  useEffect(() => {
+    if (!open || mode !== 'events') return;
+    const id = window.requestAnimationFrame(() => {
+      const box = evScrollRef.current;
+      const el = nextEvRef.current;
+      if (!box || !el) return;
+      box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 4;
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [open, mode, evYear, focusTick]);
+
+  const evDate = (t: number) =>
+    new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(t));
+  const evClock = (t: number) => {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(t));
+    return formatClockTime(parts, timeFormat);
+  };
+  const evVisibility = (e: MoonEvent): string | null => {
+    if (e.kind === 'full' && e.eclipse && e.eclipseT) {
+      const alt = moonAltAz(e.eclipseT / 1000, latitude, longitude).altitude;
+      return alt > 0
+        ? `Eclipse peak ${evClock(e.eclipseT)}: the moon is up at ${data.place.name}, so you can see it.`
+        : `Eclipse peak ${evClock(e.eclipseT)}: the moon is below the horizon at ${data.place.name}, so you can't see it from there.`;
+    }
+    return null;
+  };
+  const dayDiff = (e: MoonEvent) => {
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(e.t));
+    return Math.round((Date.parse(`${day}T12:00:00Z`) - Date.parse(`${todayDate}T12:00:00Z`)) / 86400000);
+  };
+  const showEventDay = (e: MoonEvent) => {
+    const diff = dayDiff(e);
+    if (diff < MIN_OFFSET || diff > MAX_OFFSET) return;
+    setSlide(null);
+    setOffset(diff);
+    setMode('daily');
+  };
 
   const date = addDays(todayDate, offset);
   const track = useMemo(
@@ -358,13 +407,86 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
         </div>
 
         <div className="hist-range moon-mode" role="tablist" aria-label="Moon view">
-          {(['daily', 'hourly'] as const).map((m) => (
-            <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'is-active' : ''} onClick={() => setMode(m)}>
-              {m === 'daily' ? 'Daily view' : 'Hourly view'}
+          {(['daily', 'hourly', 'events'] as const).map((m) => (
+            <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'is-active' : ''} onClick={() => {
+                setMode(m);
+                if (m === 'events') setFocusTick((n) => n + 1);
+              }}>
+              {m === 'daily' ? 'Daily view' : m === 'hourly' ? 'Hourly view' : 'Events'}
             </button>
           ))}
         </div>
 
+        {mode === 'events' && (
+          <div className="moon-events">
+            <div className="moon-ev-bar">
+              <button type="button" className="moon-ev-back" onClick={() => setMode('daily')}>
+                <ArrowLeft size={16} /> Moon phases
+              </button>
+              <div className="moon-ev-years" role="tablist" aria-label="Year">
+                {(['all', 2026, 2027, 2028] as const).map((y) => (
+                  <button key={y} type="button" role="tab" aria-selected={evYear === y} className={evYear === y ? 'is-active' : ''} onClick={() => {
+                      setEvYear(y);
+                      setFocusTick((n) => n + 1);
+                    }}>
+                    {y === 'all' ? 'All' : y}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="moon-ev-scroll" ref={evScrollRef}>
+              <ul className="moon-ev-list">
+                {shownEvents.map((e) => {
+                  const vis = evVisibility(e);
+                  const past = e.t < nowMs;
+                  const isNext = e.t === nextEventT;
+                  const d = dayDiff(e);
+                  const canShow = d >= MIN_OFFSET && d <= MAX_OFFSET;
+                  return (
+                    <li key={e.t + e.title} ref={isNext ? nextEvRef : undefined} className={`moon-ev ${past ? 'is-past' : ''} ${isNext ? 'is-next' : ''}`}>
+                      <div className="moon-ev-icon" aria-hidden="true">
+                        {e.kind === 'solar' ? (
+                          <span className="moon-ev-sun" />
+                        ) : (
+                          <MoonPhase size={38} illumination={1} waxing rich />
+                        )}
+                      </div>
+                      <div className="moon-ev-body">
+                        <div className="moon-ev-date">
+                          {evDate(e.t)} · {evClock(e.t)}
+                          {isNext && <b>Next</b>}
+                        </div>
+                        <strong>{e.title}</strong>
+                        {e.tags.length > 0 && (
+                          <div className="moon-ev-tags">
+                            {e.tags.map((t) => (
+                              <span key={t} className={`moon-tag moon-tag-${t.toLowerCase().replace(/[^a-z]+/g, '-')}`}>{t}</span>
+                            ))}
+                          </div>
+                        )}
+                        <p>{e.detail}</p>
+                        {e.reasons.map((r) => (
+                          <p key={r} className="moon-ev-why">{r}</p>
+                        ))}
+                        {vis && <p className="moon-ev-vis">{vis}</p>}
+                        {canShow && (
+                          <button type="button" className="moon-ev-show" onClick={() => showEventDay(e)}>
+                            Show on moon phases
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="history-place moon-hint">
+                Times are for {data.place.name} ({tz}). Full moons are calculated; eclipse moments are from the NASA catalogue. Supermoon means the full moon is within 90% of its closest distance; micromoon means it is near its farthest. A Blue Moon is the second full moon in a calendar month. Solar eclipses need eye protection.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {mode !== 'events' && (<>
         <div className="moon-stage" ref={stageRef}>
           <i className="moon-stars" aria-hidden="true" />
           <button type="button" className="moon-nav moon-nav-prev" onClick={() => go(-1)} aria-label={mode === 'daily' ? 'Previous day' : 'Previous hour'}>
@@ -503,6 +625,7 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
         <p className="history-place moon-hint">
           Swipe the moon sideways or use the arrows; swipe the small moons to move a week. Swipe left anywhere else, or use the back arrow, X or your phone's back button, to close. Range: two months back to six months ahead. Times for {data.place.name}; the moon is shown as seen in the {southern ? 'southern' : 'northern'} sky.
         </p>
+        </>)}
       </div>
     </div>,
     document.body,
