@@ -10,7 +10,7 @@ interface SettingsViewProps {
   onClose: () => void;
 }
 
-export const APP_VERSION = '1.10.1';
+export const APP_VERSION = '1.11.0';
 export const APP_RELEASE_DATE = 'December 28, 2026';
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
@@ -280,7 +280,7 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
               <dd>{APP_VERSION}</dd>
             </div>
             <div className="about-row">
-              <dt>Website:</dt>
+              <dt>Live Mobile Website:</dt>
               <dd>
                 <a href="https://cirrusweather.360now.uk" target="_blank" rel="noreferrer">
                   https://cirrusweather.360now.uk
@@ -288,10 +288,18 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
               </dd>
             </div>
             <div className="about-row">
-              <dt>GitHub:</dt>
+              <dt>GitHub Repository:</dt>
               <dd>
-                <a href="https://GitHub.com/don007shfx/" target="_blank" rel="noreferrer">
-                  https://GitHub.com/don007shfx/
+                <a href="https://github.com/don007shfx/CirrusWeather" target="_blank" rel="noreferrer">
+                  https://github.com/don007shfx/CirrusWeather
+                </a>
+              </dd>
+            </div>
+            <div className="about-row">
+              <dt>Project Site:</dt>
+              <dd>
+                <a href="https://don007shfx.github.io/CirrusWeather/" target="_blank" rel="noreferrer">
+                  https://don007shfx.github.io/CirrusWeather/
                 </a>
               </dd>
             </div>
@@ -303,6 +311,20 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
               <dt>Licence:</dt>
               <dd>MIT</dd>
             </div>
+            <div className="about-blank" aria-hidden="true" />
+            <div className="about-row">
+              <dt>Android APK Download:</dt>
+              <dd>
+                <a
+                  href="https://github.com/don007shfx/CirrusWeather/releases/download/v1.11.0/cirrusweather-1.11.0.apk"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  https://github.com/don007shfx/CirrusWeather/releases/download/v1.11.0/cirrusweather-1.11.0.apk
+                </a>
+              </dd>
+            </div>
+            <div className="about-blank" aria-hidden="true" />
           </dl>
           <p className="about-coffee">If you like this app, feel free to buy me a coffee!</p>
           <div className="about-row">

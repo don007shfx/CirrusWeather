@@ -34,7 +34,7 @@ footer{text-align:center;color:#7f8ea8;font-size:14px;border-top:1px solid #1d2a
   <p class="lead">A mobile-first weather app. Live conditions, a 16-day forecast, a look back in time, long-range outlook, radar, wind, fire and smoke maps. It runs as a website and as an Android app, with no account and no API key.</p>
   <div class="btns">
     <a class="btn p" href="https://cirrusweather.360now.uk">Open the web app</a>
-    <a class="btn" href="https://github.com/don007shfx/CirrusWeather/releases/download/v1.10.1/cirrusweather-1.10.1.apk">Download for Android (APK)</a>
+    <a class="btn" href="https://github.com/don007shfx/CirrusWeather/releases/download/v1.11.0/cirrusweather-1.11.0.apk">Download for Android (APK)</a>
     <a class="btn" href="https://github.com/don007shfx/CirrusWeather">Source on GitHub</a>
   </div>
   <img src="screenshots/01-now.png" alt="Cirrus, Now screen">
@@ -45,6 +45,8 @@ footer{text-align:center;color:#7f8ea8;font-size:14px;border-top:1px solid #1d2a
   <ul class="f">
     <li><b>Now.</b> Live local clock, condition, feels-like, today's high and low, record highs and lows for the date, last year's weather, moon phase and the next golden hour.</li>
     <li><b>Conditions.</b> Wind, humidity and dew point, rain and snow rate, UV, pressure, visibility, cloud cover, air quality, pollen, aurora chance and snow pack.</li>
+    <li><b>Animated weather graphic.</b> The big Now graphic loops quietly: drifting clouds, a glowing sun, twinkling stars, falling rain and snow, flashing lightning and drifting fog.</li>
+    <li><b>Condition history.</b> Tap any of the 16 Conditions tiles for a graph of the last 72 hours, 7 days, 14 days or 30 days. Swipe, tap the back arrow or tap the X to return.</li>
     <li><b>Observed cloud ceiling.</b> The lowest broken or overcast layer from the nearest airport METAR, so you see what the sky is doing, not only what a model predicts.</li>
     <li><b>Weather alerts.</b> Colour-coded warnings, watches and advisories for Canada (Environment Canada) and the United States (NWS).</li>
     <li><b>Forecast.</b> 7-day and 16-day views with trend charts, rain chance and temperature ranges, plus a 72-hour strip you can swipe back and forward.</li>
@@ -62,6 +64,8 @@ footer{text-align:center;color:#7f8ea8;font-size:14px;border-top:1px solid #1d2a
   <div class="gal">
     <figure><img src="screenshots/01-now.png" alt="Now" loading="lazy"><figcaption><b>Now</b><span>Live local clock, condition, feels-like, today's high and low, plus a 12-hour strip. Press the clock for 12/24-hour time.</span></figcaption></figure>
     <figure><img src="screenshots/02-conditions.png" alt="Conditions" loading="lazy"><figcaption><b>Conditions</b><span>Tiles for wind, humidity, rain chance, UV, pressure, cloud cover, visibility, air quality, pollen, aurora, snow pack, weather alerts and the observed cloud ceiling.</span></figcaption></figure>
+    <figure><img src="screenshots/12-condition-history-wind.png" alt="Condition history, wind" loading="lazy"><figcaption><b>Condition history</b><span>Tap a Conditions tile to see its last 72 hrs, 7 days, 14 days or 30 days, with latest, low, average and high.</span></figcaption></figure>
+    <figure><img src="screenshots/13-condition-history-precip-30d.png" alt="Condition history, precipitation 30 days" loading="lazy"><figcaption><b>30-day precipitation</b><span>Rain and snow bars for each time slot, with totals.</span></figcaption></figure>
     <figure><img src="screenshots/03-forecast-7-day.png" alt="7-day forecast" loading="lazy"><figcaption><b>7-day forecast</b><span>Temperature trend chart with a day-by-day list: rain chance and a high/low range bar.</span></figcaption></figure>
     <figure><img src="screenshots/04-forecast-16-day.png" alt="2 weeks +" loading="lazy"><figcaption><b>2 weeks +</b><span>The same view stretched to a 16-day outlook.</span></figcaption></figure>
     <figure><img src="screenshots/05-lookback-hourly.png" alt="Look back, hourly" loading="lazy"><figcaption><b>Look back, hourly</b><span>Pick any of the past 7 or 16 days and see a 24-hour temperature and rain-chance chart.</span></figcaption></figure>
@@ -77,13 +81,13 @@ footer{text-align:center;color:#7f8ea8;font-size:14px;border-top:1px solid #1d2a
   <h2>Get it</h2>
   <div class="card">
     <p><b>Website.</b> Open <a href="https://cirrusweather.360now.uk">cirrusweather.360now.uk</a> on a phone or computer. On a phone, use the browser menu and choose <i>Add to Home screen</i>.</p>
-    <p><b>Android.</b> Download <a href="https://github.com/don007shfx/CirrusWeather/releases/download/v1.10.1/cirrusweather-1.10.1.apk">cirrusweather-1.10.1.apk</a> (16 MB, Android 8.0 or newer), open it, and allow installs from your browser or file manager. The APK is debug-signed, which is fine for direct install but not for the Play Store.</p>
+    <p><b>Android.</b> Download <a href="https://github.com/don007shfx/CirrusWeather/releases/download/v1.11.0/cirrusweather-1.11.0.apk">cirrusweather-1.11.0.apk</a> (16 MB, Android 8.0 or newer), open it, and allow installs from your browser or file manager. The APK is debug-signed, which is fine for direct install but not for the Play Store.</p>
     <p><b>Build it yourself.</b> React 19, TypeScript, Vite and Capacitor 9. Run <code>npm install</code> then <code>npm run dev</code>. Full steps are in the <a href="https://github.com/don007shfx/CirrusWeather#readme">README</a>.</p>
   </div>
 </section>
 
 <footer>
-  Cirrus Weather 1.10.1 · MIT licence · Data from Open-Meteo, RainViewer, NASA FIRMS, Environment Canada, NWS and others (see the README).<br>
+  Cirrus Weather 1.11.0 · MIT licence · Data from Open-Meteo, RainViewer, NASA FIRMS, Environment Canada, NWS and others (see the README).<br>
   Made by Don Abraham · <a href="https://github.com/don007shfx/CirrusWeather">GitHub</a>
 </footer>
 </body></html>

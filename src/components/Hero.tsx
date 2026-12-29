@@ -258,7 +258,7 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
       {simple ? (
         <div className="hero-simple-row">
           <span className="hero-simple-bg" aria-hidden="true">
-            <WeatherIcon symbol={info.symbol} isDay={isDay} size={150} />
+            <WeatherIcon symbol={info.symbol} isDay={isDay} size={150} animated />
           </span>
           <div className="hero-simple-left">
             <div className="hero-simple-main">
@@ -295,7 +295,7 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
       ) : (
         <div className="hero-body">
           <span className="hero-cond-bg" aria-hidden="true">
-            <WeatherIcon symbol={info.symbol} isDay={isDay} size={168} />
+            <WeatherIcon symbol={info.symbol} isDay={isDay} size={168} animated />
           </span>
           <div className="hero-main-col">
             <div className="hero-copy">

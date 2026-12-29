@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -19,6 +19,7 @@ import {
   SunMedium,
   Target,
   Thermometer,
+  TrendingUp,
   TriangleAlert,
   Wind,
 } from 'lucide-react';
@@ -40,6 +41,8 @@ import {
   windUnitLabel,
 } from '../lib/units';
 import { formatDayLabel, formatHourLabel, uvLabel, weatherInfo, windDirection, type TimeFormat } from '../lib/weather';
+import type { HistoryKey } from '../lib/history';
+import { ConditionHistorySheet } from './ConditionHistorySheet';
 import { Hero } from './Hero';
 import { WeatherIcon } from './WeatherIcon';
 
@@ -130,6 +133,8 @@ interface StatItem {
   valueClass?: string;
   /** Extra card class, used to shade the weather alert tile. */
   cardClass?: string;
+  /** Which history graph the tile opens. */
+  historyKey?: HistoryKey;
 }
 
 /** Cloud ceiling at the nearest airport that reports cloud layers. */
@@ -138,6 +143,7 @@ function cloudCeilingStat(ceiling: Extras['ceiling'], units: Units): StatItem {
     return {
       icon: Cloudy,
       label: 'Cloud ceiling',
+      historyKey: 'ceiling',
       value: '–',
       sub: 'Nearest airport report',
       tint: '#cbd8e8',
@@ -147,6 +153,7 @@ function cloudCeilingStat(ceiling: Extras['ceiling'], units: Units): StatItem {
   return {
     icon: Cloudy,
     label: 'Cloud ceiling',
+      historyKey: 'ceiling',
     value: hasCeiling ? ceilingText(ceiling.ceilingM, units) : 'No ceiling',
     valueClass: hasCeiling ? undefined : 'stat-value--phrase',
     sub: `${ceiling.sky} · ${ceiling.stationId} ${Math.round(ceiling.distanceKm)} km`,
@@ -161,6 +168,7 @@ function weatherAlertStat(info: Extras['alerts']): StatItem {
     return {
       icon,
       label: 'Weather alerts',
+      historyKey: 'alerts',
       value: '–',
       valueClass: 'stat-value--alert',
       sub: 'Unavailable',
@@ -171,6 +179,7 @@ function weatherAlertStat(info: Extras['alerts']): StatItem {
     return {
       icon,
       label: 'Weather alerts',
+      historyKey: 'alerts',
       value: 'Not covered',
       valueClass: 'stat-value--alert',
       sub: 'Canada and US only',
@@ -183,6 +192,7 @@ function weatherAlertStat(info: Extras['alerts']): StatItem {
     return {
       icon,
       label: 'Weather alerts',
+      historyKey: 'alerts',
       value: 'None',
       valueClass: 'stat-value--alert',
       sub: `No active alerts · ${system}`,
@@ -197,6 +207,7 @@ function weatherAlertStat(info: Extras['alerts']): StatItem {
   return {
     icon,
     label: 'Weather alerts',
+      historyKey: 'alerts',
     value: top.levelLabel,
     valueClass: 'stat-value--alert',
     cardClass: `stat-card--alert tone-${top.colour}`,
@@ -223,6 +234,8 @@ export function NowView({
 }: NowViewProps) {
   // First visible hour relative to the current hour (0 = Today).
   const [hourOffset, setHourOffset] = useState(0);
+  const [historyStat, setHistoryStat] = useState<StatItem | null>(null);
+  const closeHistory = useCallback(() => setHistoryStat(null), []);
   const [atStart, setAtStart] = useState(false);
   const [atEnd, setAtEnd] = useState(false);
   const hourStripRef = useRef<HTMLDivElement>(null);
@@ -348,6 +361,7 @@ export function NowView({
     {
       icon: Wind,
       label: 'Wind',
+      historyKey: 'wind',
       value: `${windText(windSpeed, units)} ${windUnitLabel(units)}`,
       sub: `${windDirection(windDir)} · Gusts ${windText(gusts, units)} ${windUnitLabel(units)}`,
       tint: '#8fd8ff',
@@ -355,6 +369,7 @@ export function NowView({
     {
       icon: Droplets,
       label: 'Humidity',
+      historyKey: 'humidity',
       value: (
         <>
           {typeof humidity === 'number' ? `${Math.round(humidity)}%` : '–'}
@@ -367,6 +382,7 @@ export function NowView({
     {
       icon: Thermometer,
       label: 'Dew point',
+      historyKey: 'dew',
       value: `${tempText(dewPoint, units)}°`,
       sub: `${dewPointLabel(dewPoint)} · right now`,
       tint: '#7fe0c4',
@@ -374,6 +390,7 @@ export function NowView({
     {
       icon: CloudRain,
       label: 'Rain chance',
+      historyKey: 'rainChance',
       value: `${numberOrDash(current24MaxRain)}%`,
       sub: 'Highest in next 24 h',
       tint: '#93d8fb',
@@ -381,6 +398,7 @@ export function NowView({
     {
       icon: CloudDrizzle,
       label: 'Precipitation',
+      historyKey: 'precip',
       value: precipRateText(precipRate, units),
       sub: `Snow ${precipRateText(snowRateMm, units)}`,
       tint: '#7cc9f5',
@@ -388,6 +406,7 @@ export function NowView({
     {
       icon: Cloud,
       label: 'Cloud cover',
+      historyKey: 'cloud',
       value: `${numberOrDash(clouds)}%`,
       sub: 'Right now',
       tint: '#cbd8e8',
@@ -395,6 +414,7 @@ export function NowView({
     {
       icon: SunMedium,
       label: 'UV index',
+      historyKey: 'uv',
       value: numberOrDash(uv, 1),
       sub: uvLabel(uv),
       tint: '#ffd071',
@@ -402,6 +422,7 @@ export function NowView({
     {
       icon: Eye,
       label: 'Visibility',
+      historyKey: 'visibility',
       value: visibilityText(visibility, units),
       sub: visibilityLabel(visibility),
       tint: '#a8d4ff',
@@ -409,6 +430,7 @@ export function NowView({
     {
       icon: Gauge,
       label: 'Pressure',
+      historyKey: 'pressure',
       value: (
         <>
           {pressureText(pressure, units)}
@@ -421,6 +443,7 @@ export function NowView({
     {
       icon: Leaf,
       label: 'Air quality',
+      historyKey: 'aqi',
       value: air && air.usAqi != null ? String(air.usAqi) : '–',
       sub: air && air.usAqi != null ? `US AQI · ${aqiRating(air.usAqi)}` : 'US AQI · unavailable',
       tint: '#9be08a',
@@ -428,6 +451,7 @@ export function NowView({
     {
       icon: Flower2,
       label: 'Pollen',
+      historyKey: 'pollen',
       value: numberOrDash(pollen),
       sub: pollen != null ? `${pollenRating(pollen)} · grains/m³` : 'Not available here',
       tint: '#ffb7d5',
@@ -435,6 +459,7 @@ export function NowView({
     {
       icon: Snowflake,
       label: 'Estimated snow pack',
+      historyKey: 'snow',
       value: snowDepthText(snowDepth, units),
       sub: typeof snowDepth === 'number' && Number.isFinite(snowDepth)
         ? hasSnow
@@ -446,6 +471,7 @@ export function NowView({
     {
       icon: Sparkles,
       label: 'Aurora forecast',
+      historyKey: 'aurora',
       value: aurora ? `Kp ${aurora.forecastKp.toFixed(1)}` : '–',
       sub: aurora ? `${aurora.activity} · ${aurora.chance}` : 'Unavailable',
       tint: '#b49cff',
@@ -455,6 +481,7 @@ export function NowView({
     {
       icon: Target,
       label: 'Model accuracy',
+      historyKey: 'accuracy',
       value: (
         <>
           <span className="stat-model-name">{model.name}</span>
@@ -592,18 +619,38 @@ export function NowView({
           {stats.map((stat) => {
             const Icon = stat.icon;
             return (
-              <div className={stat.cardClass ? `stat-card ${stat.cardClass}` : 'stat-card'} key={stat.label}>
+              <button
+                type="button"
+                className={stat.cardClass ? `stat-card stat-card--tap ${stat.cardClass}` : 'stat-card stat-card--tap'}
+                key={stat.label}
+                onClick={() => setHistoryStat(stat)}
+                aria-label={`${stat.label}: open history graph`}
+              >
                 <span className="stat-icon" style={{ color: stat.tint, background: `${stat.tint}1c` }}>
                   <Icon size={17} />
                 </span>
+                <TrendingUp className="stat-more" size={13} aria-hidden="true" />
                 <span className="stat-label">{stat.label}</span>
                 <strong className={`stat-value ${stat.valueClass ?? ''}`}>{stat.value}</strong>
                 <span className="stat-sub">{stat.sub}</span>
-              </div>
+              </button>
             );
           })}
         </div>
       </section>
+
+      <ConditionHistorySheet
+        keyId={historyStat?.historyKey ?? null}
+        title={historyStat?.label ?? ''}
+        tint={historyStat?.tint ?? '#ffc56e'}
+        icon={historyStat ? <historyStat.icon size={18} /> : null}
+        place={data.place}
+        modelId={model.id}
+        units={units}
+        timeFormat={timeFormat}
+        alerts={extras.alerts}
+        onClose={closeHistory}
+      />
 
       <p className="data-credit">
         Forecast, air quality &amp; history from Open-Meteo · Aurora from NOAA SWPC · Alerts from NWS &amp; ECCC · Ceiling from airport METARs · Radar from RainViewer
