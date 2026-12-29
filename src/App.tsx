@@ -486,7 +486,7 @@ export default function App() {
     setModelOpen(false);
   }, []);
 
-  const useMyLocation = useCallback(async (): Promise<void> => {
+  const useMyLocation = useCallback(async (stayOnTab = false): Promise<void> => {
     setLocating(true);
     try {
       const coords = await getDevicePosition();
@@ -496,7 +496,7 @@ export default function App() {
       setPhase('loading');
       setPlace(resolved);
       setSearchOpen(false);
-      setTab('now');
+      if (!stayOnTab) setTab('now');
     } catch (err) {
       const reason = err instanceof Error && err.message ? err.message : 'Your location could not be read.';
       setToast({ message: `${reason} You can also search for a place.`, tone: 'error' });
@@ -509,6 +509,11 @@ export default function App() {
   const handleLocateClick = useCallback(() => {
     if (locating) return;
     void useMyLocation().catch(() => undefined);
+  }, [locating, useMyLocation]);
+
+  const handleLocateHere = useCallback(() => {
+    if (locating) return;
+    void useMyLocation(true).catch(() => undefined);
   }, [locating, useMyLocation]);
 
   const handleModelSelect = useCallback((next: ModelId) => {
@@ -702,10 +707,12 @@ export default function App() {
                 onOpenModel={openModel}
                 timeFormat={timeFormat}
                 longRange={forecastLongRange}
+                onLocate={handleLocateHere}
+                locating={locating}
               />
             )}
             {tab === 'radar' && (
-              <RadarView data={displayData} model={model} units={units} refreshKey={reloadKey} timeFormat={timeFormat} />
+              <RadarView data={displayData} model={model} units={units} refreshKey={reloadKey} timeFormat={timeFormat} onLocate={handleLocateHere} locating={locating} />
             )}
           </>
         )}

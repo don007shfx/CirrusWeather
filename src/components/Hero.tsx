@@ -28,6 +28,7 @@ import {
 } from '../lib/weather';
 import { GoldenHourSheet, type GoldenScheduleDay } from './GoldenHourSheet';
 import { MoonPhase } from './Moon';
+import { MoonSheet } from './MoonSheet';
 import { SkySheet, type SkyScheduleDay } from './SkySheet';
 import { WeatherIcon } from './WeatherIcon';
 
@@ -95,6 +96,7 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
   const [now, setNow] = useState(() => new Date());
   const [goldenOpen, setGoldenOpen] = useState(false);
   const [skyOpen, setSkyOpen] = useState(false);
+  const [moonOpen, setMoonOpen] = useState(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
@@ -252,6 +254,17 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
             <span className="hero-date-day">{dayMonth}</span>
             {year && <span className="hero-date-year">{year}</span>}
           </div>
+          {simple && (
+            <button
+              type="button"
+              className="hero-moon-mini"
+              onClick={() => setMoonOpen(true)}
+              aria-label={`${moon.name}, ${moon.percentLit}% lit. Open moon phases`}
+            >
+              <MoonPhase size={30} illumination={moon.illumination} waxing={moon.waxing} />
+              <span>{moon.percentLit}%</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -327,10 +340,16 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
           </div>
           <div className="hero-side-col">
             <div className="hero-sky">
-              <div className="hero-sky-glyphs">
-                <MoonPhase size={56} illumination={moon.illumination} waxing={moon.waxing} />
-              </div>
-              <div className="hero-moon-text">
+              <button
+                type="button"
+                className="hero-moon-btn"
+                onClick={() => setMoonOpen(true)}
+                aria-label={`${moon.name}, ${moon.percentLit}% lit. Open moon phases`}
+              >
+                <span className="hero-sky-glyphs">
+                  <MoonPhase size={56} illumination={moon.illumination} waxing={moon.waxing} />
+                </span>
+                <span className="hero-moon-text">
                 <strong>
                   {moon.name} · {moon.percentLit}% lit
                 </strong>
@@ -340,7 +359,8 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
                     : `Full moon in ${moon.daysToFull} ${moon.daysToFull === 1 ? 'day' : 'days'}`}
                 </span>
                 <span>Peak Moon at {moonPeak}</span>
-              </div>
+                </span>
+              </button>
             </div>
             <button
               type="button"
@@ -451,6 +471,8 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
         placeName={data.place.name}
         onClose={() => setGoldenOpen(false)}
       />
+
+      <MoonSheet open={moonOpen} data={data} timeFormat={timeFormat} onClose={() => setMoonOpen(false)} />
 
       <SkySheet
         open={skyOpen}

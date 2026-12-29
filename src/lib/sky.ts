@@ -273,3 +273,21 @@ export function monthDayLabel(date: string): string {
     return date;
   }
 }
+
+/** Height and compass bearing of the moon (azimuth 0 = north, 90 = east). */
+export function moonAltAz(
+  epochSeconds: number,
+  latitude: number,
+  longitude: number,
+): { altitude: number; azimuth: number } {
+  const moon = moonEquatorial(epochSeconds);
+  const hourAngle = moonHourAngle(epochSeconds, longitude) * RAD;
+  const lat = latitude * RAD;
+  const sinAlt = Math.sin(lat) * Math.sin(moon.decRad) + Math.cos(lat) * Math.cos(moon.decRad) * Math.cos(hourAngle);
+  const altitude = Math.asin(sinAlt);
+  const azimuth = Math.atan2(
+    -Math.sin(hourAngle) * Math.cos(moon.decRad),
+    Math.sin(moon.decRad) * Math.cos(lat) - Math.cos(moon.decRad) * Math.sin(lat) * Math.cos(hourAngle),
+  );
+  return { altitude: altitude / RAD, azimuth: normalizeDegrees(azimuth / RAD) };
+}

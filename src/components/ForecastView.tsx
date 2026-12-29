@@ -49,6 +49,9 @@ interface ForecastViewProps {
   timeFormat: TimeFormat;
   /** Long-Range Outlook: 4 months week by week and a 45-day summary. */
   longRange: boolean;
+  /** Pull in the device location and switch the app to it. */
+  onLocate: () => void;
+  locating: boolean;
 }
 
 type Horizon = 7 | 16;
@@ -188,7 +191,7 @@ function DayList({ days, todayDate, units, selectedIndex, onSelect }: DayListPro
   );
 }
 
-export function ForecastView({ data, model, units, accuracy, onOpenModel, timeFormat, longRange }: ForecastViewProps) {
+export function ForecastView({ data, model, units, accuracy, onOpenModel, timeFormat, longRange, onLocate, locating }: ForecastViewProps) {
   const [horizon, setHorizon] = useState<Horizon>(7);
   const [period, setPeriod] = useState<Period>('upcoming');
   const [historyMode, setHistoryMode] = useState<HistoryMode>('hourly');
@@ -299,10 +302,17 @@ export function ForecastView({ data, model, units, accuracy, onOpenModel, timeFo
           <span className="eyebrow">{longRange ? 'Long-range' : 'Outlook'}</span>
           <h1>{longRange ? 'Outlook' : 'Forecast'}</h1>
         </div>
-        <span className="place-chip">
-          <MapPin size={13} />
+        <button
+          type="button"
+          className={`place-chip place-chip-btn ${locating ? 'is-locating' : ''}`}
+          onClick={onLocate}
+          disabled={locating}
+          aria-label={`Use my current location (now ${data.place.name})`}
+          title="Tap to use my current location"
+        >
+          {locating ? <span className="spinner small" /> : <MapPin size={13} />}
           {data.place.name}
-        </span>
+        </button>
       </div>
 
       {longRange ? (

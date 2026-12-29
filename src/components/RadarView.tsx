@@ -39,6 +39,9 @@ interface RadarViewProps {
   /** Changes when the user pulls to refresh, so radar frames reload too. */
   refreshKey: number;
   timeFormat: TimeFormat;
+  /** Pull in the device location and switch the app to it. */
+  onLocate: () => void;
+  locating: boolean;
 }
 
 type Layer = 'precip' | 'wind' | 'fire';
@@ -352,7 +355,7 @@ function windyEmbedUrl(latitude: number, longitude: number, zoom: number, modelI
   return `https://embed.windy.com/embed2.html?${params.toString()}`;
 }
 
-export function RadarView({ data, model, units, refreshKey, timeFormat }: RadarViewProps) {
+export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate, locating }: RadarViewProps) {
   const { place, timezone } = data;
 
   const [layer, setLayer] = useState<Layer>('precip');
@@ -386,6 +389,8 @@ export function RadarView({ data, model, units, refreshKey, timeFormat }: RadarV
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
+  const onLocateRef = useRef(onLocate);
+  onLocateRef.current = onLocate;
   const baseLayerRef = useRef<L.TileLayer | null>(null);
   const labelLayerRef = useRef<L.TileLayer | null>(null);
   const satelliteLayerRef = useRef<L.TileLayer | null>(null);
@@ -506,9 +511,11 @@ export function RadarView({ data, model, units, refreshKey, timeFormat }: RadarV
     markerRef.current = L.marker([startingPlace.latitude, startingPlace.longitude], {
       icon: markerIcon,
       keyboard: false,
-      interactive: false,
+      interactive: true,
       zIndexOffset: 500,
+      title: 'Use my current location',
     }).addTo(map);
+    markerRef.current.on('click', () => onLocateRef.current());
 
     mapRef.current = map;
     setMapReady(true);
@@ -1156,11 +1163,15 @@ export function RadarView({ data, model, units, refreshKey, timeFormat }: RadarV
         <button
           type="button"
           className="place-chip place-chip-btn"
-          onClick={centerOnPlace}
-          aria-label={`Center map on ${place.name}`}
-          title={`Center map on ${place.name}`}
+          onClick={() => {
+            centerOnPlace();
+            onLocate();
+          }}
+          disabled={locating}
+          aria-label={`Use my current location (now ${place.name})`}
+          title="Tap to use my current location"
         >
-          <MapPin size={13} />
+          {locating ? <span className="spinner small" /> : <MapPin size={13} />}
           {place.name}
         </button>
       </div>
@@ -1258,7 +1269,21 @@ export function RadarView({ data, model, units, refreshKey, timeFormat }: RadarV
             allowFullScreen
           />
         )}
-        <div className={`map-place-tag ${layer === 'fire' ? 'is-fire' : ''}`}>
+        <div
+          className={`map-place-tag ${layer === 'fire' ? 'is-fire' : 'is-tap'}`}
+          {...(layer === 'fire'
+            ? {}
+            : {
+                role: 'button',
+                tabIndex: 0,
+                title: 'Tap to use my current location',
+                'aria-label': `Use my current location (now ${place.name})`,
+                onClick: () => onLocate(),
+                onKeyDown: (e: React.KeyboardEvent) => {
+                  if (e.key === 'Enter' || e.key === ' ') onLocate();
+                },
+              })}
+        >
           {layer === 'fire' ? <Flame size={12} /> : <MapPin size={12} />}
           <span>
             {layer === 'fire'

@@ -178,8 +178,8 @@ async function loadHistory(request: HistoryRequest): Promise<HistoryData> {
       return {
         utcOffsetSeconds: sec(raw),
         series: [
-          { id: 'gust', label: 'Gusts', color: '#7cc4ff', kind: 'line', combine: 'max', points: column(raw, 'wind_gusts_10m', (v) => convertWind(v, units)) },
-          { id: 'wind', label: 'Wind', color: '#8fd8ff', kind: 'line', combine: 'mean', points: column(raw, 'wind_speed_10m', (v) => convertWind(v, units)) },
+          { id: 'gust', label: 'Gusts', color: '#ff9f4a', kind: 'line', combine: 'max', points: column(raw, 'wind_gusts_10m', (v) => convertWind(v, units)) },
+          { id: 'wind', label: 'Wind', color: '#4fd6ff', kind: 'line', combine: 'mean', points: column(raw, 'wind_speed_10m', (v) => convertWind(v, units)) },
         ],
       };
     }
@@ -214,7 +214,7 @@ async function loadHistory(request: HistoryRequest): Promise<HistoryData> {
         utcOffsetSeconds: sec(raw),
         series: [
           { id: 'rain', label: 'Precipitation', color: '#7cc9f5', kind: 'bar', combine: 'sum', points: column(raw, 'precipitation', (v) => convertPrecip(v, units)) },
-          { id: 'snow', label: 'Snowfall', color: '#dcefff', kind: 'bar', combine: 'sum', points: column(raw, 'snowfall', (v) => convertPrecip(v * 10, units)) },
+          { id: 'snow', label: 'Snowfall', color: '#d9c4ff', kind: 'bar', combine: 'sum', points: column(raw, 'snowfall', (v) => convertPrecip(v * 10, units)) },
         ],
         note: 'Bars show the total for each time slot.',
       };
@@ -302,9 +302,9 @@ async function loadHistory(request: HistoryRequest): Promise<HistoryData> {
       return {
         utcOffsetSeconds: sec(raw),
         series: [
-          { id: 'low', label: 'Low cloud', color: '#cbd8e8', kind: 'line', combine: 'mean', points: column(raw, 'cloud_cover_low') },
-          { id: 'mid', label: 'Mid cloud', color: '#8fb4e6', kind: 'line', combine: 'mean', points: column(raw, 'cloud_cover_mid') },
-          { id: 'high', label: 'High cloud', color: '#6d89b3', kind: 'line', combine: 'mean', points: column(raw, 'cloud_cover_high') },
+          { id: 'low', label: 'Low cloud', color: '#f0f4fa', kind: 'line', combine: 'mean', points: column(raw, 'cloud_cover_low') },
+          { id: 'mid', label: 'Mid cloud', color: '#ffc56e', kind: 'line', combine: 'mean', points: column(raw, 'cloud_cover_mid') },
+          { id: 'high', label: 'High cloud', color: '#9b8cff', kind: 'line', combine: 'mean', points: column(raw, 'cloud_cover_high') },
         ],
         note: 'Airports do not publish a ceiling archive, so this shows how much of the sky each cloud layer covered. A high low-cloud value means a low ceiling.',
       };

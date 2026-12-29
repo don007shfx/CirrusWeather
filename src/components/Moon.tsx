@@ -7,6 +7,8 @@ interface MoonPhaseProps {
   illumination: number;
   waxing: boolean;
   className?: string;
+  /** Larger, more detailed moon with a glow. */
+  rich?: boolean;
 }
 
 /**
@@ -14,7 +16,7 @@ interface MoonPhaseProps {
  * one limb of the disc and the terminator, an ellipse with semi-minor axis
  * R × |2k − 1|.
  */
-export function MoonPhase({ size = 56, illumination, waxing, className }: MoonPhaseProps) {
+export function MoonPhase({ size = 56, illumination, waxing, className, rich }: MoonPhaseProps) {
   const clipId = `moon-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const R = 27;
   const C = 30;
@@ -43,15 +45,17 @@ export function MoonPhase({ size = 56, illumination, waxing, className }: MoonPh
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
       focusable="false"
+      style={rich ? { overflow: 'visible' } : undefined}
     >
       <defs>
         <clipPath id={clipId}>
           <circle cx={C} cy={C} r={R} />
         </clipPath>
       </defs>
-      <circle cx={C} cy={C} r={R} fill="#16233d" stroke="rgba(255, 255, 255, 0.28)" strokeWidth="1" />
+      {rich && <circle cx={C} cy={C} r={R + 2.5} fill="rgba(190, 214, 255, 0.10)" />}
+      <circle cx={C} cy={C} r={R} fill={rich ? '#1b2a47' : '#16233d'} stroke="rgba(255, 255, 255, 0.28)" strokeWidth="1" />
       <g clipPath={`url(#${clipId})`}>
-        {lit && <path d={lit} fill="#e9efff" />}
+        {lit && <path d={lit} fill={rich ? '#f3f0e6' : '#e9efff'} />}
         <g fill="rgba(120, 140, 180, 0.35)">
           <circle cx={23} cy={21} r="3.4" />
           <circle cx={37} cy={36} r="4.6" />
