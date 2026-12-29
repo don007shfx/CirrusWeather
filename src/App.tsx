@@ -349,6 +349,8 @@ export default function App() {
     };
   }, [dataPlaceId, dataFetchedDate, dataUtcOffset]);
   const dataLocalDate = liveDate || dataFetchedDate;
+  // Bumped to try the record and last-year lookups again after a failure (busy service, no signal).
+  const [extrasRetry, setExtrasRetry] = useState(0);
   useEffect(() => {
     const latest = dataRef.current;
     if (!latest || !place || latest.place.id !== place.id) return;
@@ -369,8 +371,16 @@ export default function App() {
 
     // Record high and low load separately: the full archive series is large
     // and must not hold back the other extras.
+    let retryTimer: number | undefined;
+    const scheduleRetry = () => {
+      if (retryTimer === undefined) retryTimer = window.setTimeout(() => setExtrasRetry((n) => n + 1), 5 * 60 * 1000);
+    };
     void fetchRecordTemps(place.latitude, place.longitude, localDate, controller.signal).then((records) => {
-      if (controller.signal.aborted || !records) return;
+      if (controller.signal.aborted) return;
+      if (!records) {
+        scheduleRetry();
+        return;
+      }
       setExtras((prev) => ({ ...prev, records }));
     });
 
@@ -384,6 +394,7 @@ export default function App() {
         fetchCloudCeiling(place.latitude, place.longitude, place.countryCode, controller.signal),
       ]);
       if (controller.signal.aborted) return;
+      if (!lastYear) scheduleRetry();
       setExtras((prev) => ({
         air: air ?? prev.air,
         aurora: aurora ?? prev.aurora,
@@ -395,8 +406,11 @@ export default function App() {
       }));
     })();
 
-    return () => controller.abort();
-  }, [place, dataPlaceId, dataLocalDate, reloadKey, modelId]);
+    return () => {
+      controller.abort();
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+    };
+  }, [place, dataPlaceId, dataLocalDate, reloadKey, modelId, extrasRetry]);
 
   /* ---------------- Pull to refresh ---------------- */
   const triggerRefresh = useCallback(() => {

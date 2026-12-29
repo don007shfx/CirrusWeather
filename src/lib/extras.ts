@@ -236,12 +236,33 @@ export function lastYearDate(localDate: string): string {
   return `${lastYear}-${String(month).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
 }
 
+/* Values are kept on the device so a busy or rate-limited archive service does not blank them. */
+function readStored<T>(key: string): T | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage full or unavailable */
+  }
+}
+
 export async function fetchLastYearForecast(
   latitude: number,
   longitude: number,
   date: string,
   signal?: AbortSignal,
 ): Promise<LastYear | null> {
+  const storeKey = `cw-lastyear:${latitude.toFixed(2)},${longitude.toFixed(2)},${date}`;
+  const stored = readStored<LastYear>(storeKey);
+  if (stored) return stored;
   try {
     const params = new URLSearchParams({
       latitude: latitude.toFixed(4),
@@ -269,7 +290,9 @@ export async function fetchLastYearForecast(
     ) {
       return null;
     }
-    return { high, low };
+    const result: LastYear = { high, low };
+    writeStored(storeKey, result);
+    return result;
   } catch {
     return null;
   }
@@ -294,6 +317,13 @@ export async function fetchRecordTemps(
   const cacheKey = `${latitude.toFixed(2)},${longitude.toFixed(2)},${monthDay}`;
   const cached = recordCache.get(cacheKey);
   if (cached) return cached;
+  // Saved on the device for the year: the archive only adds one new day at a time.
+  const storeKey = `cw-records:${cacheKey}`;
+  const stored = readStored<RecordTemps & { year: number }>(storeKey);
+  if (stored && stored.year === year) {
+    recordCache.set(cacheKey, stored);
+    return stored;
+  }
   try {
     // Use complete days only: the archive has no finished value for today.
     const endDate = new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
@@ -337,6 +367,7 @@ export async function fetchRecordTemps(
     if (!highDate || !lowDate) return null;
     const result: RecordTemps = { high, highDate, low, lowDate };
     recordCache.set(cacheKey, result);
+    writeStored(storeKey, { ...result, year });
     return result;
   } catch {
     return null;
