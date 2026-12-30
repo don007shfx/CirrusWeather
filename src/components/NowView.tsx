@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -15,6 +15,7 @@ import {
   Leaf,
   Minus,
   Snowflake,
+  Telescope,
   Sparkles,
   SunMedium,
   Target,
@@ -44,6 +45,9 @@ import { formatDayLabel, formatHourLabel, uvLabel, weatherInfo, windDirection, t
 import type { HistoryKey } from '../lib/history';
 import { ConditionHistorySheet } from './ConditionHistorySheet';
 import { Hero } from './Hero';
+import { MilkyWaySheet } from './MilkyWaySheet';
+import { milkyWaySummary } from '../lib/milkyWaySummary';
+import { loadGlow } from '../lib/lightPollution';
 import { WeatherIcon } from './WeatherIcon';
 
 interface NowViewProps {
@@ -311,6 +315,20 @@ export function NowView({
   // First visible hour relative to the current hour (0 = Today).
   const [hourOffset, setHourOffset] = useState(0);
   const [historyStat, setHistoryStat] = useState<StatItem | null>(null);
+  const [mwOpen, setMwOpen] = useState(false);
+  // Sky darkness is read from cache; load it quietly so the tile and the sheet agree.
+  const [glowTick, setGlowTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    loadGlow(data.place.latitude, data.place.longitude)
+      .then(() => live && setGlowTick((n) => n + 1))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [data.place.latitude, data.place.longitude]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const mw = useMemo(() => milkyWaySummary(data, timeFormat), [data, timeFormat, glowTick]);
   const closeHistory = useCallback(() => setHistoryStat(null), []);
   const [atStart, setAtStart] = useState(false);
   const [atEnd, setAtEnd] = useState(false);
@@ -589,6 +607,7 @@ export function NowView({
         timeFormat={timeFormat}
         onToggleTimeFormat={onToggleTimeFormat}
         simple={simple}
+        milkyWay={mw.window ? { line: mw.window, onOpen: () => setMwOpen(true) } : null}
       />
 
       <section className="panel hourly-panel">
@@ -704,9 +723,9 @@ export function NowView({
           <p>Right now</p>
         </div>
         <div className="stat-grid">
-          {stats.map((stat) => {
+          {stats.flatMap((stat) => {
             const Icon = stat.icon;
-            return (
+            const card = (
               <button
                 type="button"
                 className={stat.cardClass ? `stat-card stat-card--tap ${stat.cardClass}` : 'stat-card stat-card--tap'}
@@ -723,9 +742,43 @@ export function NowView({
                 <span className="stat-sub">{stat.sub}</span>
               </button>
             );
+            if (stat.label !== 'Estimated snow pack') return [card];
+            return [
+              card,
+              <button
+                type="button"
+                className="stat-card stat-card--tap stat-card--wide mw-tile"
+                key="milky-way-core"
+                onClick={() => setMwOpen(true)}
+                aria-haspopup="dialog"
+                aria-label={`Milky Way core: ${mw.value}. ${mw.sub}. Open planner`}
+              >
+                <span className="stat-icon" style={{ color: '#ffb9a3', background: '#ffb9a31c' }}>
+                  <Telescope size={17} />
+                </span>
+                <ChevronRight className="stat-more" size={15} aria-hidden="true" />
+                <span className="stat-label">Milky Way core</span>
+                <strong className="stat-value">{mw.value}</strong>
+                <span className="stat-sub">{mw.sub}</span>
+                <svg className="mw-tile-art" viewBox="0 0 90 60" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="mwTileBand" x1="0" y1="1" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#ffc98a" stopOpacity="0.9" />
+                      <stop offset="55%" stopColor="#e9a3b6" stopOpacity="0.6" />
+                      <stop offset="100%" stopColor="#9aa8f0" stopOpacity="0.2" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M16 52 C 26 30, 40 14, 70 6" fill="none" stroke="url(#mwTileBand)" strokeWidth="13" strokeLinecap="round" />
+                  <circle cx="20" cy="46" r="7" fill="#ffd9a0" opacity="0.55" />
+                  <path d="M0 54 L10 51 L22 54 L34 50 L48 54 L62 51 L76 54 L90 52 L90 60 L0 60 Z" fill="rgba(4,6,13,0.85)" />
+                </svg>
+              </button>,
+            ];
           })}
         </div>
       </section>
+
+      <MilkyWaySheet open={mwOpen} data={data} timeFormat={timeFormat} units={units} onClose={() => setMwOpen(false)} />
 
       <ConditionHistorySheet
         keyId={historyStat?.historyKey ?? null}
@@ -741,7 +794,7 @@ export function NowView({
       />
 
       <p className="data-credit">
-        Forecast, air quality &amp; history from Open-Meteo · Aurora from NOAA SWPC · Alerts from NWS &amp; ECCC · Ceiling from airport METARs · Radar from RainViewer
+        Forecast, air quality &amp; history from Open-Meteo · Aurora from NOAA SWPC · Alerts from NWS &amp; ECCC · Ceiling from airport METARs · Radar from RainViewer · Night lights from NASA GIBS / Black Marble · Places © OpenStreetMap contributors
       </p>
     </div>
   );

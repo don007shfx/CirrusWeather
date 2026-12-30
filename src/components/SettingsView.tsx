@@ -12,7 +12,7 @@ interface SettingsViewProps {
   onClose: () => void;
 }
 
-export const APP_VERSION = '1.14.0';
+export const APP_VERSION = '1.15.0';
 export const APP_RELEASE_DATE = 'December 29, 2026';
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
@@ -66,6 +66,16 @@ const CREDITS: Array<{ section: string; sources: CreditSource[] }> = [
         name: 'National Weather Service API',
         href: 'https://www.weather.gov/documentation/services-web-api',
         note: 'United States weather alerts, station observations and cloud ceiling.',
+      },
+      {
+        name: 'NASA GIBS / Black Marble',
+        href: 'https://earthdata.nasa.gov/gibs',
+        note: 'night-time lights used to estimate sky darkness for the Milky Way core planner.',
+      },
+      {
+        name: '© OpenStreetMap contributors',
+        href: 'https://www.openstreetmap.org/copyright',
+        note: 'names of nearby protected areas, through the Overpass API.',
       },
       {
         name: 'Environment and Climate Change Canada, MSC GeoMet',

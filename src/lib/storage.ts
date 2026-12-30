@@ -206,3 +206,25 @@ export function clearSensor(placeId: string): void {
   delete next[placeId];
   write(KEYS.sensors, next);
 }
+
+// ---- Milky Way camera gear ----
+export interface MilkyWayGear {
+  sensor: 'full' | 'apsc' | 'mft' | 'phone';
+  focal: number;
+  aperture: number;
+}
+
+export function loadMilkyWayGear(): MilkyWayGear {
+  const s = read<Partial<MilkyWayGear> | null>('cirrus.milkyway.gear.v1', null);
+  const sensors = ['full', 'apsc', 'mft', 'phone'];
+  if (!s || typeof s !== 'object') return { sensor: 'full', focal: 20, aperture: 2.8 };
+  return {
+    sensor: sensors.includes(s.sensor as string) ? (s.sensor as MilkyWayGear['sensor']) : 'full',
+    focal: typeof s.focal === 'number' && s.focal >= 4 && s.focal <= 200 ? s.focal : 20,
+    aperture: typeof s.aperture === 'number' && s.aperture >= 0.95 && s.aperture <= 8 ? s.aperture : 2.8,
+  };
+}
+
+export function saveMilkyWayGear(gear: MilkyWayGear): void {
+  write('cirrus.milkyway.gear.v1', gear);
+}

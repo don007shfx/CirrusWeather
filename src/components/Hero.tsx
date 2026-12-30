@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, Moon, MoonStar, Sunrise, Sunset } from 'lucide-react';
+import { ChevronRight, Moon, MoonStar, Telescope, Sunrise, Sunset } from 'lucide-react';
 import type { ForecastData, Units } from '../lib/api';
 import type { LastYear, RecordTemps } from '../lib/extras';
 import { moonInfo } from '../lib/moon';
@@ -41,6 +41,7 @@ interface HeroProps {
   onToggleTimeFormat: () => void;
   /** Simple view: no moon, last-year or golden-hour details; temp, high/low and update time sit under the date. */
   simple: boolean;
+  milkyWay?: { line: string; onOpen: () => void } | null;
 }
 
 interface ClockParts {
@@ -92,7 +93,7 @@ function readClock(now: Date, timeZone: string, offsetSeconds: number): ClockPar
   }
 }
 
-export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeFormat, simple }: HeroProps) {
+export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeFormat, simple, milkyWay }: HeroProps) {
   const [now, setNow] = useState(() => new Date());
   const [goldenOpen, setGoldenOpen] = useState(false);
   const [skyOpen, setSkyOpen] = useState(false);
@@ -445,6 +446,19 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
           </span>
         )}
       </button>
+
+      {!simple && milkyWay && (
+        <button type="button" className="hero-sun hero-mw" onClick={milkyWay.onOpen} aria-haspopup="dialog" aria-label={`Milky Way core ${milkyWay.line}. Open planner`}>
+          <span className="hero-sun-row">
+            <span>
+              <Telescope size={14} className="moon-icon" /> Milky Way core {milkyWay.line}
+            </span>
+            <span className="hero-daylight">
+              <ChevronRight size={11} className="hero-sun-chevron" aria-hidden="true" />
+            </span>
+          </span>
+        </button>
+      )}
 
       <GoldenHourSheet
         open={goldenOpen}

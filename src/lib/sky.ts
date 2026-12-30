@@ -155,7 +155,7 @@ function moonEquatorial(epochSeconds: number): MoonEquatorial {
 }
 
 /** Greenwich mean sidereal time in degrees. */
-function gmstDegrees(epochSeconds: number): number {
+export function gmstDegrees(epochSeconds: number): number {
   const d = epochSeconds / DAY_SECONDS + 2440587.5 - 2451545.0;
   const T = d / 36525;
   return normalizeDegrees(
