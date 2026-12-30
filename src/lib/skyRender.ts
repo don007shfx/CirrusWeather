@@ -131,20 +131,70 @@ function buildTexture(): Float32Array {
       const speck = 0.7 + 0.6 * hash2(i, j, 5) + 0.15 * (n3 - 0.5);
       const L = (disc + bulgeA + bulgeB + clouds) * T * speck;
       const warm = Math.min(1, Math.max(0, (bulgeA + bulgeB * 0.6) / (disc + bulgeA + bulgeB + 0.02))) ** 0.8;
+      // Colour of the starlight: blue-white, teal and violet patches in the arms, golden core.
+      const hue = fbm(l * 0.5 + 30, b * 0.8 + 2, 55);
+      const blueK = 0.1 * disc * (0.5 + hue);
+      const violet = sstep(0.5, 0.72, hue);
+      const teal = sstep(0.42, 0.25, hue);
+      const cool: V3 = [0.6 + 0.2 * violet - 0.05 * teal, 0.76 - 0.1 * violet + 0.14 * teal, 1 - 0.02 * teal];
+      const core: V3 = [1, 0.74 + 0.04 * hue, 0.34];
+      let rr = (cool[0] + (core[0] - cool[0]) * warm) * L;
+      let gg = (cool[1] + (core[1] - cool[1]) * warm) * L;
+      let bbv = (cool[2] + (core[2] - cool[2]) * warm) * L;
+      bbv += blueK * (1 - warm) * T;
+      gg += blueK * 0.35 * (1 - warm) * T;
+      // Dust lanes glow rust-orange where the core lights their edges, and are brown rather than black.
+      const rustK = rift * (1 - rift) * 4 * (bulgeA * 0.9 + bulgeB + disc * 0.5 + 0.03);
+      rr += rustK * 0.5;
+      gg += rustK * 0.2;
+      bbv += rustK * 0.05;
+      // Glowing gas (hydrogen-alpha red and pink, oxygen teal, reflection-nebula blue).
+      const fil = 0.35 + 1.1 * fbm(l * 1.9 + 3, b * 2.3 + 8, 33) * (0.6 + 0.8 * fbm(l * 5 + 9, b * 5.5 + 2, 41));
+      const gasK = 0.4 + 0.6 * T;
+      const addGas = (l0: number, b0: number, sl: number, sb: number, amp: number, c: V3) => {
+        const g = gauss2(l - l0, b - b0, sl, sb) * amp * fil * gasK;
+        if (g < 1e-4) return;
+        rr += g * c[0];
+        gg += g * c[1];
+        bbv += g * c[2];
+      };
+      const HA: V3 = [1, 0.16, 0.26];
+      const PINK: V3 = [1, 0.3, 0.55];
+      const OIII: V3 = [0.1, 0.72, 0.85];
+      const BLUE: V3 = [0.22, 0.45, 1];
+      const GOLD: V3 = [1, 0.62, 0.2];
+      // Wide band of red hydrogen glow through the inner galaxy and along the plane.
+      addGas(0, 0, 45, 2.2, 0.07, HA);
+      addGas(-70, -0.5, 16, 2.4, 0.09, HA); // Gum / Vela side
+      addGas(70, 0, 14, 2.4, 0.09, HA); // Cygnus side
+      // Sagittarius and Scorpius.
+      addGas(6, -1.2, 1.2, 1.0, 1.3, HA); // Lagoon M8
+      addGas(7, -0.3, 0.7, 0.6, 1.0, PINK); // Trifid M20
+      addGas(7.5, 1.6, 1.3, 1.1, 0.5, BLUE); // Trifid reflection, blue
+      addGas(15.1, -0.7, 1.1, 0.9, 1.0, PINK); // Omega M17
+      addGas(17, 0.8, 1.3, 1.1, 0.8, HA); // Eagle M16
+      addGas(-9.4, 0.7, 1.6, 1.2, 0.9, HA); // Cat's Paw NGC 6334
+      addGas(-5, -2.5, 2.2, 1.5, 0.3, PINK); // Sagittarius star-forming
+      addGas(-0.3, 17, 3.4, 2.4, 0.4, GOLD); // Rho Ophiuchi, golden
+      addGas(-1.5, 16, 2.4, 1.8, 0.55, BLUE); // Rho Ophiuchi, blue reflection
+      addGas(2, 19, 2, 1.4, 0.55, HA);
+      addGas(-6.5, 15.5, 1.6, 1.2, 0.5, HA); // Antares region
+      addGas(-3, 11, 3.5, 2, 0.5, BLUE); // Blue Horse Head
+      // Carina and the southern Milky Way.
+      addGas(-72.5, -0.6, 1.8, 1.2, 1.3, PINK); // Carina Nebula
+      addGas(-71, -1.6, 1.0, 0.8, 0.6, OIII);
+      addGas(-78, 1.5, 4, 2.2, 0.4, HA);
+      addGas(-80, -33, 5, 4, 0.5, BLUE); // Large Magellanic Cloud
+      // Cygnus and the north.
+      addGas(85.5, -0.5, 3.2, 2.4, 1.0, HA); // North America
+      addGas(79.5, 1.5, 3.5, 2.5, 0.7, PINK); // Gamma Cygni
+      addGas(74.5, -8.5, 2.2, 1.8, 0.22, OIII); // Veil
+      addGas(-154, -2, 3, 2.6, 0.6, HA); // Rosette
+      addGas(-155, -16, 8, 6, 0.28, HA); // Orion / Barnard's Loop
+      addGas(-146, -9, 2, 2, 0.4, BLUE); // Orion reflection
       const red = Math.min(1, rift * 0.9 + mott * 0.5);
-      const r = 0.72 + (1 - 0.72) * warm;
-      let g = 0.82 + (0.8 - 0.82) * warm;
-      let bl = 1 + (0.52 - 1) * warm;
-      g *= 1 - 0.22 * red;
-      bl *= 1 - 0.5 * red;
-      let rr = r * L;
-      let gg = g * L;
-      let bbv = bl * L;
-      // Glowing gas: Lagoon and Trifid near the core, Carina, North America.
-      const hii = 0.55 * gauss2(l - 6, b + 1.2, 0.9, 0.9) + 0.35 * gauss2(l - 7, b + 0.2, 0.7, 0.7) + 0.5 * gauss2(l + 72.4, b + 0.6, 1.4, 1.1) + 0.25 * gauss2(l - 85, b + 0.5, 2.2, 1.8);
-      rr += hii * 1.0 * (0.4 + 0.6 * T);
-      gg += hii * 0.32 * (0.4 + 0.6 * T);
-      bbv += hii * 0.42 * (0.4 + 0.6 * T);
+      gg *= 1 - 0.14 * red;
+      bbv *= 1 - 0.38 * red;
       const o = (j * TW + i) * 3;
       tex[o] = rr;
       tex[o + 1] = gg;

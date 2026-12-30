@@ -7,7 +7,7 @@ Built with **React 19 + TypeScript + Vite**, wrapped for Android with **Capacito
 - **Website:** <https://cirrusweather.360now.uk>
 - **Project page:** <https://don007shfx.github.io/CirrusWeather/>
 - **Repository:** <https://github.com/don007shfx/CirrusWeather>
-- **Android download:** [`release/Cirrus-1.15.1-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-1.15.1-debug.apk) (or `cirrusweather-1.15.1.apk` on the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
+- **Android download:** [`release/Cirrus-2.0.0-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.0.0-debug.apk) (or `cirrusweather-2.0.0.apk` on the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
 
 ![Cirrus — Now screen](screenshots/01-now.png)
 
@@ -23,14 +23,14 @@ Open <https://cirrusweather.360now.uk> in a modern browser on a phone or a compu
 
 ### As an Android app
 
-1. Download the APK: [`release/Cirrus-1.15.1-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-1.15.1-debug.apk). On GitHub you can also open the file and press the download button.
+1. Download the APK: [`release/Cirrus-2.0.0-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.0.0-debug.apk). On GitHub you can also open the file and press the download button.
 2. Copy the APK to an Android phone (Android 8.0 or newer) and open it.
 3. Android asks you to allow installs from the browser or file manager you used. Allow it, then press **Install**.
 4. Open **Cirrus**. On first launch, allow location access to load the weather where you are. You can also search for a city.
 
 - Package: `com.cirrus.weather`
 - App name: Cirrus
-- Version: 1.15.1 (versionCode 36)
+- Version: 2.0.0 (versionCode 37)
 - Min Android: 8.0 (API 26); built against API 37
 - Permissions: Internet, fine location, coarse location (foreground only — no background location)
 
@@ -235,6 +235,7 @@ Infrared clouds and Credits check (browser, 384 × 693, 390 × 844 and 320 × 70
 - The **Infrared clouds** button turned the layer off (no infrared tiles, attribution removed) and saved `cirrus.radar.infrared.v1 = false`; it stayed off after a reload, and pressing it again turned the layer back on. No page overflow at 390 or 320 width.
 - Settings → About showed, after two blank lines below Donations, the **Credits:** heading and four groups: Now (13 sources), Forecast (4), Radar (9) and App (5), 31 clickable links in total. In the Now group were Open-Meteo Forecast, Air Quality, Historical (ERA5), Previous Runs and Geocoding APIs, NOAA SWPC, NWS API, ECCC MSC GeoMet, metars.eu, OurAirports, OpenStreetMap Overpass, BigDataCloud and ipwho.is; Forecast had the Open-Meteo Forecast, Seasonal, Historical and Previous Runs APIs; Radar had RainViewer, LibreWXR, Open-Meteo wind, Windy.com, NASA FIRMS, FireSmoke Canada, Esri ArcGIS, OpenStreetMap and Leaflet; App had Lucide, Fontsource, React, Vite and Capacitor. The lists wrapped cleanly in dark and light themes at 390 × 844 and 320 × 700, with no horizontal overflow. Links were checked by their `href` values; they were not opened one by one.
 - 1.15.0 change: new **Milky Way core** planner. A full-width tile on Now (and a line on the detailed card) opens a sheet with three tabs. **Tonight** shows a photo-style simulated sky facing the core with a time slider, the dark window, moon, cloud and sky-darkness checks and the next nights. **Plan** has tappable Best month, Best night and Best time tiles, a **Best view** section (compass direction plus a simulated sky for any night of the next 12 months, with Today, Best night and one-year-ahead buttons), a 12-month season chart, a scrollable list of every night in the season that jumps the Best view to that date, and darker places nearby. **Camera** gives settings and a checklist. The sky picture is generated on the device from the real position of the galaxy, the moon and twilight, with sky darkness estimated from NASA GIBS Black Marble and OpenStreetMap data; it ignores cloud. No new packages or keys.
+- 2.0.0 change: new **Android home-screen widget** (Android app only). It resizes: 1x1 shows the current temperature with high and low; 1x4 adds conditions, place, wind, rain chance and rain amount; 2x4 and larger show a scrollable Hourly or 7 days forecast, each row with rain chance and amount and wind. It follows the app's place and units, fetches Open-Meteo itself and refreshes about every 30 minutes; tapping it opens the app. The Milky Way sky is now far more colourful: golden core, rust-orange dust lanes, blue and violet starlight, and red, pink, teal and blue glowing gas (Lagoon, Trifid, Omega, Eagle, Carina, North America, Rho Ophiuchi, Orion, Large Magellanic Cloud).
 - 1.15.1 change: the moon is now photorealistic. It is drawn from NASA LRO photo and elevation maps, tilted for your latitude and the time, lit toward the real sun, with libration, on the home screen and the Moon page. Moon phase and % lit now come from the true sun-moon angle. Locate always takes a fresh GPS/Wi-Fi fix, a network-based place is labelled "Approximate (from network, tap Locate)", and denied, timed-out and unreadable location show clear messages. Moon textures: NASA SVS 4720 (public domain).
 - 1.14.0 change: new **Events** button in the moon phases popup beside Daily and Hourly. It lists every full moon with its folk name and the reason for the name, plus Supermoon, Micromoon, Blue Moon, Blood Moon, Harvest and Hunter's Moon tags, lunar and solar eclipses for 2026, 2027 and 2028, with times in the place's own time zone. It opens on the next event, has year filters and a button back to the moon phases. Full-moon times and moon distance are calculated (Meeus); eclipse times are fixed NASA greatest-eclipse values.
 - 1.13.1 change (includes the unreleased 1.12.7 work): the detailed Now tile was rearranged (temperature, high/low and animation on one side; conditions, feels like, humidity, wind, peak sun, moon and golden hour on the other), the "Updated" time moved below the GPS line, and "GMT" now reads "UTC". The 72 Hours tile is now "Now"-labelled, shows wind, rain chance and accumulation per hour (0 when none), a scrolling temperature graph, and always names the day of the leftmost hour. Each Conditions history chart (72 hrs, 7, 14, 30 days) now has a dashed forecast that you swipe sideways to read (24 h of 72 h, 1 of 5 days, 3 of 7 days, 7 of 14 days). Settings → About shows a "Visitors:" count on the website (not in the Android app), and the Android download link now points to the Releases page. Checked on the .lan website by the owner; the Android build was not run on a physical phone by the assistant.

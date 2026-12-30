@@ -1,3 +1,4 @@
+import { syncWidget } from './lib/widgetBridge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
@@ -254,6 +255,10 @@ export default function App() {
   useEffect(() => {
     if (place) savePlace(place);
   }, [place]);
+
+  useEffect(() => {
+    syncWidget(place, units);
+  }, [place, units]);
 
   useEffect(() => {
     saveModel(modelId);

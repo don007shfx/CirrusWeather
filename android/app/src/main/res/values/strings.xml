@@ -4,4 +4,5 @@
     <string name="title_activity_main">Cirrus</string>
     <string name="package_name">com.cirrus.weather</string>
     <string name="custom_url_scheme">com.cirrus.weather</string>
+    <string name="widget_description">Current temperature, high and low. Resize for the hourly or daily forecast.</string>
 </resources>
