@@ -1,6 +1,6 @@
+import { moonEclipticDeg } from './sky';
+
 const SYNODIC_MONTH = 29.530588853;
-/** Reference new moon: 6 January 2000, 18:14 UTC. */
-const REFERENCE_NEW_MOON = Date.UTC(2000, 0, 6, 18, 14);
 
 export interface MoonInfo {
   /** Days since the last new moon (0 … 29.53). */
@@ -36,11 +36,19 @@ function phaseName(age: number): string {
 
 /** Current moon phase for a moment in time. Pure local maths, no network. */
 export function moonInfo(date: Date): MoonInfo {
-  const days = (date.getTime() - REFERENCE_NEW_MOON) / 86400000;
-  const age = ((days % SYNODIC_MONTH) + SYNODIC_MONTH) % SYNODIC_MONTH;
-  const phase = age / SYNODIC_MONTH;
-  const illumination = (1 - Math.cos(2 * Math.PI * phase)) / 2;
-  const waxing = age < SYNODIC_MONTH / 2;
+  // True phase from the angle between the sun and the moon (the average-month
+  // formula can be half a day out).
+  const epoch = date.getTime() / 1000;
+  const d = epoch / 86400 + 2440587.5 - 2451545.0;
+  const g = (357.528 + 0.9856003 * d) * (Math.PI / 180);
+  const sunLon = 280.46 + 0.9856474 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g);
+  const { lambda, beta } = moonEclipticDeg(epoch);
+  const elong = (((lambda - sunLon) % 360) + 360) % 360;
+  const phase = elong / 360;
+  const age = phase * SYNODIC_MONTH;
+  const cosPsi = Math.cos((beta * Math.PI) / 180) * Math.cos((elong * Math.PI) / 180);
+  const illumination = (1 - cosPsi) / 2;
+  const waxing = elong < 180;
   let toFull = SYNODIC_MONTH / 2 - age;
   if (toFull < 0) toFull += SYNODIC_MONTH;
   return {

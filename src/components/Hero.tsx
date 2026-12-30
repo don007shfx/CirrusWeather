@@ -331,7 +331,12 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
                 aria-label={`${moon.name}, ${moon.percentLit}% lit. Open moon phases`}
               >
                 <span className="hero-sky-glyphs">
-                  <MoonPhase size={56} illumination={moon.illumination} waxing={moon.waxing} />
+                  <MoonPhase
+                    size={56}
+                    illumination={moon.illumination}
+                    waxing={moon.waxing}
+                    view={{ epoch: now.getTime() / 1000, latitude: data.place.latitude, longitude: data.place.longitude }}
+                  />
                 </span>
                 <span className="hero-moon-text">
                 <strong>{moon.name}</strong>

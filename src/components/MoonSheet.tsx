@@ -494,7 +494,13 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
           </button>
           <div className={`moon-disc ${slide ? `moon-slide-${slide}` : ''} ${up || mode === 'daily' ? '' : 'is-below'}`} key={`${offset}-${mode === 'hourly' ? hour : 'd'}`}>
             <div style={{ transform: southern ? 'rotate(180deg)' : undefined }}>
-              <MoonPhase size={196} illumination={info.illumination} waxing={info.waxing} rich />
+              <MoonPhase
+                size={196}
+                illumination={info.illumination}
+                waxing={info.waxing}
+                rich
+                view={{ epoch: instant, latitude, longitude }}
+              />
             </div>
           </div>
           <button type="button" className="moon-nav moon-nav-next" onClick={() => go(1)} aria-label={mode === 'daily' ? 'Next day' : 'Next hour'}>
@@ -579,7 +585,12 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
             {(mode === 'hourly' || offset === 0) && up && (
               <g transform={`translate(${nowM.x - 11} ${nowM.y - 11}) scale(${22 / 60})`}>
                 <circle cx="30" cy="30" r="40" fill="rgba(188,214,255,0.22)" />
-                <MoonPhase size={60} illumination={info.illumination} waxing={info.waxing} />
+                <MoonPhase
+                  size={60}
+                  illumination={info.illumination}
+                  waxing={info.waxing}
+                  view={{ epoch: instant, latitude, longitude }}
+                />
               </g>
             )}
           </svg>

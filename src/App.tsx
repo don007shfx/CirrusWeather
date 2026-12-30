@@ -81,7 +81,7 @@ function sourceLabel(place: Place): string {
     case 'gps':
       return 'Current location';
     case 'ip':
-      return 'Approximate location';
+      return 'Approximate (from network, tap Locate)';
     case 'search':
       return 'Selected location';
     default:
@@ -534,7 +534,7 @@ export default function App() {
   const useMyLocation = useCallback(async (stayOnTab = false): Promise<void> => {
     setLocating(true);
     try {
-      const coords = await getDevicePosition();
+      const coords = await getDevicePosition(true, true);
       const resolved = await placeFromCoords(coords.latitude, coords.longitude, 'gps');
       manualPlaceRef.current = true;
       setData(null);

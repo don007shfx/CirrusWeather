@@ -10,7 +10,7 @@ export interface Coords {
  * Reads the device position. Uses the native Android plugin in the app build,
  * and the browser geolocation API on the web.
  */
-export async function getDevicePosition(askPermission = true): Promise<Coords> {
+export async function getDevicePosition(askPermission = true, fresh = false): Promise<Coords> {
   if (!askPermission && !Capacitor.isNativePlatform()) {
     // Quiet check: never trigger the browser prompt, only read when already allowed.
     const state = await navigator.permissions?.query({ name: 'geolocation' as PermissionName }).then(
@@ -30,8 +30,8 @@ export async function getDevicePosition(askPermission = true): Promise<Coords> {
     }
     const position = await Geolocation.getCurrentPosition({
       enableHighAccuracy: true,
-      timeout: 12000,
-      maximumAge: 60000,
+      timeout: fresh ? 25000 : 12000,
+      maximumAge: fresh ? 0 : 60000,
     });
     return { latitude: position.coords.latitude, longitude: position.coords.longitude };
   }
@@ -44,13 +44,18 @@ export async function getDevicePosition(askPermission = true): Promise<Coords> {
     navigator.geolocation.getCurrentPosition(
       (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude }),
       (error) => {
-        const message =
-          error.code === error.PERMISSION_DENIED
-            ? 'Location permission was denied.'
-            : 'Your location could not be read.';
+        let message = 'Your location could not be read. Turn on Location and Wi-Fi on your phone.';
+        if (error.code === error.PERMISSION_DENIED) {
+          message = 'Location is off or denied for Cirrus. Allow location for this site in your browser settings.';
+        } else if (error.code === error.TIMEOUT) {
+          message = 'Finding your position took too long. Check that Location and Wi-Fi are on, then try again.';
+        }
         reject(new Error(message));
       },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 5 * 60 * 1000 },
+      // An explicit Locate tap asks for a fresh GPS / Wi-Fi fix and never reuses a cached one.
+      fresh
+        ? { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 }
+        : { enableHighAccuracy: false, timeout: 8000, maximumAge: 5 * 60 * 1000 },
     );
   });
 }

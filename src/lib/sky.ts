@@ -94,6 +94,9 @@ interface MoonEquatorial {
   raDeg: number;
   /** Declination in radians. */
   decRad: number;
+  /** Ecliptic longitude and latitude in degrees. */
+  lambdaDeg: number;
+  betaDeg: number;
 }
 
 function sinDeg(deg: number): number {
@@ -151,7 +154,7 @@ function moonEquatorial(epochSeconds: number): MoonEquatorial {
   const dec = Math.asin(
     Math.sin(betaRad) * Math.cos(eps) + Math.cos(betaRad) * Math.sin(eps) * Math.sin(lambdaRad),
   );
-  return { raDeg: normalizeDegrees(ra / RAD), decRad: dec };
+  return { raDeg: normalizeDegrees(ra / RAD), decRad: dec, lambdaDeg: normalizeDegrees(lambda), betaDeg: beta };
 }
 
 /** Greenwich mean sidereal time in degrees. */
@@ -161,6 +164,12 @@ export function gmstDegrees(epochSeconds: number): number {
   return normalizeDegrees(
     280.46061837 + 360.98564736629 * d + 0.000387933 * T * T - (T * T * T) / 38710000,
   );
+}
+
+/** Ecliptic longitude and latitude of the moon in degrees. */
+export function moonEclipticDeg(epochSeconds: number): { lambda: number; beta: number } {
+  const m = moonEquatorial(epochSeconds);
+  return { lambda: m.lambdaDeg, beta: m.betaDeg };
 }
 
 /** Local hour angle of the moon in degrees (0 when the moon is highest). */

@@ -1,69 +1,133 @@
-import { useId } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { clamp } from '../lib/weather';
+import { renderMoon, type MoonTextures } from '../lib/moonRender';
+import { flatFrame, moonFrame } from '../lib/moonView';
 
 interface MoonPhaseProps {
   size?: number;
-  /** Illuminated fraction, 0 … 1. */
+  /** Illuminated fraction, 0 … 1. Used for the standard north-up view. */
   illumination: number;
   waxing: boolean;
   className?: string;
-  /** Larger, more detailed moon with a glow. */
+  /** Larger moon with a soft glow. */
   rich?: boolean;
+  /**
+   * Place and moment (epoch seconds). When given, the moon is drawn as it looks
+   * in that sky: tilt, lit edge and the face turned toward you.
+   */
+  view?: { epoch: number; latitude: number; longitude: number };
+}
+
+/* NASA LRO Camera mosaic and LOLA elevation (public domain, svs.gsfc.nasa.gov/4720). */
+
+let textures: MoonTextures | null = null;
+let loading: Promise<MoonTextures | null> | null = null;
+
+function loadGray(url: string): Promise<{ data: Uint8ClampedArray; w: number; h: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('no canvas'));
+        return;
+      }
+      ctx.drawImage(img, 0, 0);
+      const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const gray = new Uint8ClampedArray(canvas.width * canvas.height);
+      for (let i = 0; i < gray.length; i += 1) gray[i] = rgba[i * 4];
+      resolve({ data: gray, w: canvas.width, h: canvas.height });
+    };
+    img.onerror = () => reject(new Error('moon map failed'));
+    img.src = url;
+  });
+}
+
+function loadTextures(): Promise<MoonTextures | null> {
+  if (textures) return Promise.resolve(textures);
+  if (!loading) {
+    const base = import.meta.env.BASE_URL;
+    loading = Promise.all([loadGray(`${base}moon-albedo.jpg`), loadGray(`${base}moon-height.jpg`)])
+      .then(([a, h]) => {
+        textures = { alb: a.data, albW: a.w, albH: a.h, hgt: h.data, hgtW: h.w, hgtH: h.h };
+        return textures;
+      })
+      .catch(() => null);
+  }
+  return loading;
 }
 
 /**
- * Draws the real moon shape for the current phase. The lit area is bounded by
- * one limb of the disc and the terminator, an ellipse with semi-minor axis
- * R × |2k − 1|.
+ * Draws the moon as a photo-style disc from real NASA maps. With a place and
+ * time it is tilted and lit the way it looks in that sky.
  */
-export function MoonPhase({ size = 56, illumination, waxing, className, rich }: MoonPhaseProps) {
-  const clipId = `moon-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const R = 27;
-  const C = 30;
-  const k = clamp(illumination, 0, 1);
-  const rx = R * Math.abs(2 * k - 1);
-  const gibbous = k >= 0.5;
+export function MoonPhase({ size = 56, illumination, waxing, className, rich, view }: MoonPhaseProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [ready, setReady] = useState<boolean>(textures !== null);
+  const diameter = Math.round(size * 0.9);
+  const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+  const res = clamp(Math.round(diameter * dpr), 28, 420);
 
-  let lit = '';
-  if (k > 0.005) {
-    if (waxing) {
-      // Right limb lit; terminator bulges right for a crescent, left for a gibbous moon.
-      lit = `M ${C} ${C - R} A ${R} ${R} 0 0 1 ${C} ${C + R} A ${rx} ${R} 0 0 ${gibbous ? 1 : 0} ${C} ${C - R} Z`;
-    } else {
-      // Left limb lit; mirror of the waxing shape.
-      lit = `M ${C} ${C - R} A ${R} ${R} 0 0 0 ${C} ${C + R} A ${rx} ${R} 0 0 ${gibbous ? 0 : 1} ${C} ${C - R} Z`;
+  useEffect(() => {
+    let alive = true;
+    if (!textures) {
+      void loadTextures().then(() => {
+        if (alive) setReady(true);
+      });
     }
-  }
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Redraw once a minute at most: the sky moves slowly.
+  const minute = view ? Math.round(view.epoch / 60) : 0;
+  const lat = view?.latitude;
+  const lon = view?.longitude;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const frame =
+      lat !== undefined && lon !== undefined && view
+        ? moonFrame(minute * 60, lat, lon)
+        : flatFrame(illumination, waxing);
+    const pixels = renderMoon(res, frame, ready ? textures : null);
+    const image = ctx.createImageData(res, res);
+    image.data.set(pixels);
+    ctx.putImageData(image, 0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [res, illumination, waxing, ready, minute, lat, lon]);
 
   return (
-    <svg
+    <span
       className={className}
-      width={size}
-      height={size}
-      viewBox="0 0 60 60"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      focusable="false"
-      style={rich ? { overflow: 'visible' } : undefined}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: size,
+        height: size,
+        verticalAlign: 'middle',
+        flex: 'none',
+      }}
     >
-      <defs>
-        <clipPath id={clipId}>
-          <circle cx={C} cy={C} r={R} />
-        </clipPath>
-      </defs>
-      {rich && <circle cx={C} cy={C} r={R + 2.5} fill="rgba(190, 214, 255, 0.10)" />}
-      <circle cx={C} cy={C} r={R} fill={rich ? '#1b2a47' : '#16233d'} stroke="rgba(255, 255, 255, 0.28)" strokeWidth="1" />
-      <g clipPath={`url(#${clipId})`}>
-        {lit && <path d={lit} fill={rich ? '#f3f0e6' : '#e9efff'} />}
-        <g fill="rgba(120, 140, 180, 0.35)">
-          <circle cx={23} cy={21} r="3.4" />
-          <circle cx={37} cy={36} r="4.6" />
-          <circle cx={27} cy={42} r="2.4" />
-          <circle cx={40} cy={19} r="2" />
-          <circle cx={31} cy={29} r="1.6" />
-        </g>
-      </g>
-    </svg>
+      <canvas
+        ref={canvasRef}
+        width={res}
+        height={res}
+        style={{
+          width: diameter,
+          height: diameter,
+          borderRadius: '50%',
+          filter: rich ? 'drop-shadow(0 0 10px rgba(205, 222, 255, 0.22))' : undefined,
+        }}
+      />
+    </span>
   );
 }
