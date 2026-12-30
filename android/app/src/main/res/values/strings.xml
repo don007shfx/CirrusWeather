@@ -4,5 +4,10 @@
     <string name="title_activity_main">Cirrus</string>
     <string name="package_name">com.cirrus.weather</string>
     <string name="custom_url_scheme">com.cirrus.weather</string>
+    <string name="widget_list_name">Cirrus · Scroll list</string>
+    <string name="widget_days_name">Cirrus · Days across</string>
+    <string name="widget_hours_name">Cirrus · Hours across</string>
+    <string name="widget_days_description">Current temperature, high and low. Resize to 2x4 for the days of the week, left to right, with wind and rain.</string>
+    <string name="widget_hours_description">Current temperature, high and low. Resize to 2x4 for the hours, left to right, with wind and rain.</string>
     <string name="widget_description">Current temperature, high and low. Resize for the hourly or daily forecast.</string>
 </resources>

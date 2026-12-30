@@ -27,13 +27,37 @@
         <receiver
             android:name=".WeatherWidgetProvider"
             android:exported="false"
-            android:label="@string/app_name">
+            android:label="@string/widget_list_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/weather_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WeatherDaysWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_days_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_days_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WeatherHoursWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_hours_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_hours_widget_info" />
         </receiver>
 
         <service

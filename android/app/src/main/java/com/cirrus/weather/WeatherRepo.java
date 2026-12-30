@@ -89,8 +89,16 @@ final class WeatherRepo {
         prefs(c).edit().putString("mode_" + widgetId, mode).apply();
     }
 
+    static int offset(Context c, int widgetId) {
+        return prefs(c).getInt("off_" + widgetId, 0);
+    }
+
+    static void setOffset(Context c, int widgetId, int off) {
+        prefs(c).edit().putInt("off_" + widgetId, Math.max(0, off)).apply();
+    }
+
     static void clearMode(Context c, int widgetId) {
-        prefs(c).edit().remove("mode_" + widgetId).apply();
+        prefs(c).edit().remove("mode_" + widgetId).remove("off_" + widgetId).apply();
     }
 
     static String temp(double v) {

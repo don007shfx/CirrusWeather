@@ -95,8 +95,8 @@ const sstep = (a: number, b: number, x: number) => {
 const gauss2 = (dl: number, db: number, sl: number, sb: number) => Math.exp(-(dl * dl) / (2 * sl * sl) - (db * db) / (2 * sb * sb));
 
 // ---------- the galaxy texture (built once) ----------
-const TW = 1080; // 1/3 degree per texel in longitude
-const TH = 270; // 1/3 degree per texel in latitude, -45 to +45
+const TW = 2160; // 1/6 degree per texel in longitude
+const TH = 540; // 1/6 degree per texel in latitude, -45 to +45
 const TB = 45;
 let texture: Float32Array | null = null;
 
@@ -121,14 +121,15 @@ function buildTexture(): Float32Array {
       const n1 = fbm(l * 0.35 + 11, b * 0.55 + 7, 3);
       const n2 = fbm(l * 1.1 + 50, b * 1.4 + 20, 9);
       const n3 = fbm(l * 2.6 + 5, b * 3.2 + 90, 21);
+      const n4 = fbm(l * 7 + 40, b * 8 + 13, 63); // fine dust threads
       const rs = 0.95 * sstep(-40, -5, l) * (1 - sstep(65, 100, l)) + 0.25;
       const rc = 1.7 + 2.4 * (n1 - 0.5) + 0.5 * Math.sin(l * 0.12);
       const rw = 2.1 + 1.8 * n2;
-      const rift = Math.min(0.82, rs * Math.exp(-((b - rc) ** 2) / (2 * rw * rw)) * (0.35 + 0.9 * n2 + 0.5 * n3));
+      const rift = Math.min(0.82, rs * Math.exp(-((b - rc) ** 2) / (2 * rw * rw)) * (0.3 + 0.85 * n2 + 0.5 * n3 + 0.55 * (n4 - 0.5)));
       const mott = sstep(0.45, 0.8, n2) * 0.6 * Math.exp(-(b * b) / 50) * (0.35 + 0.65 * Math.exp(-((l / 70) ** 2)));
       const pipe = 0.8 * gauss2(l - 0.5, b - 4.8, 3, 2.6) + 0.55 * gauss2(l + 6, b - 6, 4, 2.4);
       const T = (1 - rift) * (1 - mott) * (1 - Math.min(0.9, pipe));
-      const speck = 0.7 + 0.6 * hash2(i, j, 5) + 0.15 * (n3 - 0.5);
+      const speck = 0.84 + 0.18 * hash2(i, j, 5) + 0.3 * (n4 - 0.5) + 0.15 * (n3 - 0.5);
       const L = (disc + bulgeA + bulgeB + clouds) * T * speck;
       const warm = Math.min(1, Math.max(0, (bulgeA + bulgeB * 0.6) / (disc + bulgeA + bulgeB + 0.02))) ** 0.8;
       // Colour of the starlight: blue-white, teal and violet patches in the arms, golden core.
@@ -201,6 +202,18 @@ function buildTexture(): Float32Array {
       tex[o + 2] = bbv;
     }
   }
+  // Unsharp mask: brings out the dust lanes and star-cloud edges without adding noise.
+  const src = tex.slice();
+  const at = (x: number, y: number, c: number) => src[(Math.min(TH - 1, Math.max(0, y)) * TW + ((x + TW) % TW)) * 3 + c];
+  for (let j = 0; j < TH; j += 1) {
+    for (let i = 0; i < TW; i += 1) {
+      for (let c = 0; c < 3; c += 1) {
+        const blur = (at(i - 1, j - 1, c) + at(i, j - 1, c) * 2 + at(i + 1, j - 1, c) + at(i - 1, j, c) * 2 + at(i, j, c) * 4 + at(i + 1, j, c) * 2 + at(i - 1, j + 1, c) + at(i, j + 1, c) * 2 + at(i + 1, j + 1, c)) / 16;
+        const o = (j * TW + i) * 3 + c;
+        tex[o] = Math.max(0, src[o] + 0.9 * (src[o] - blur));
+      }
+    }
+  }
   return tex;
 }
 
@@ -258,13 +271,13 @@ function makeStars(): Star[] {
   const gaussian = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd());
   const out: Star[] = [];
   const a = 0.69;
-  for (let i = 0; i < 2900; i += 1) {
+  for (let i = 0; i < 7500; i += 1) {
     const l = rnd() * 360 - 180;
     let b = rnd() < 0.62 ? gaussian() * 9 : (Math.asin(rnd() * 2 - 1) / RAD);
     b = Math.max(-89, Math.min(89, b));
     const m = 2.6 + Math.log(1 + rnd() * (Math.exp(a * 3.7) - 1)) / a;
     const pv = Math.min(1, 0.95 * 10 ** (-0.28 * (m - 2)));
-    out.push({ l, b, pv, sigma: Math.max(0.42, 0.5 + 0.15 * (5 - m)), c: STAR_COLOURS[Math.floor(rnd() * STAR_COLOURS.length)] });
+    out.push({ l, b, pv, sigma: Math.max(0.36, 0.46 + 0.14 * (5 - m)), c: STAR_COLOURS[Math.floor(rnd() * STAR_COLOURS.length)] });
   }
   return out;
 }
@@ -399,7 +412,7 @@ export function renderSkyPixels(p: SkyParams, w: number, h: number): Uint8Clampe
 
       // Tone map and gamma, with a little film grain and vignette.
       const vig = 1 - 0.28 * (r2 / 0.5) ** 1.5 * 0.5;
-      const grain = (hash2(x, y, 31) - 0.5) * 0.03;
+      const grain = (hash2(x, y, 31) - 0.5) * 0.012;
       let rr = (1 - Math.exp(-1.35 * cr)) ** 0.56 * vig + grain;
       let gg = (1 - Math.exp(-1.35 * cg)) ** 0.56 * vig + grain;
       let bb = (1 - Math.exp(-1.35 * cb)) ** 0.56 * vig + grain;
@@ -420,6 +433,21 @@ export function renderSkyPixels(p: SkyParams, w: number, h: number): Uint8Clampe
       px[o + 1] = gg * 255;
       px[o + 2] = bb * 255;
       px[o + 3] = 255;
+    }
+  }
+
+  // Sharpen the picture a little so the dust lanes and nebulae read crisp, not soft.
+  {
+    const base = px.slice();
+    const amt = 0.85;
+    for (let y = 1; y < h - 1; y += 1) {
+      for (let x = 1; x < w - 1; x += 1) {
+        const o = (y * w + x) * 4;
+        for (let c = 0; c < 3; c += 1) {
+          const bl = (base[o + c - 4] + base[o + c + 4] + base[o + c - w * 4] + base[o + c + w * 4]) * 0.125 + base[o + c] * 0.5;
+          px[o + c] = base[o + c] + amt * (base[o + c] - bl);
+        }
+      }
     }
   }
 

@@ -16,6 +16,16 @@ import org.json.JSONObject;
 /** Resizable home-screen widget: 1x1 temperature, 1x4 summary, 2x4 scrollable forecast. */
 public class WeatherWidgetProvider extends AppWidgetProvider {
     static final String ACTION_TOGGLE = "com.cirrus.weather.WIDGET_TOGGLE";
+    static final String ACTION_SHIFT = "com.cirrus.weather.WIDGET_SHIFT";
+
+    /** 0 = scroll list, 1 = days across, 2 = hours across. */
+    private static int kindOf(AppWidgetManager mgr, int id) {
+        android.appwidget.AppWidgetProviderInfo info = mgr.getAppWidgetInfo(id);
+        String n = info == null ? "" : info.provider.getClassName();
+        if (n.endsWith("WeatherDaysWidgetProvider")) return 1;
+        if (n.endsWith("WeatherHoursWidgetProvider")) return 2;
+        return 0;
+    }
 
     @Override
     public void onUpdate(Context context, AppWidgetManager mgr, int[] ids) {
@@ -52,13 +62,31 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
             }
             return;
         }
+        if (ACTION_SHIFT.equals(intent.getAction())) {
+            int id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+            if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+                int w = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
+                int n = WeatherColumns.count(w);
+                int dir = intent.getIntExtra("dir", 1);
+                WeatherRepo.setOffset(context, id, WeatherRepo.offset(context, id) + dir * n);
+                render(context, mgr, id);
+            }
+            return;
+        }
         super.onReceive(context, intent);
     }
 
     /** Re-reads the forecast from the network and redraws every widget. Call off the main thread. */
     static void refreshAll(Context context) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(context);
-        int[] ids = mgr.getAppWidgetIds(new ComponentName(context, WeatherWidgetProvider.class));
+        int[] a = mgr.getAppWidgetIds(new ComponentName(context, WeatherWidgetProvider.class));
+        int[] b = mgr.getAppWidgetIds(new ComponentName(context, WeatherDaysWidgetProvider.class));
+        int[] c = mgr.getAppWidgetIds(new ComponentName(context, WeatherHoursWidgetProvider.class));
+        int[] ids = new int[a.length + b.length + c.length];
+        System.arraycopy(a, 0, ids, 0, a.length);
+        System.arraycopy(b, 0, ids, a.length, b.length);
+        System.arraycopy(c, 0, ids, a.length + b.length, c.length);
         if (ids.length == 0) return;
         WeatherRepo.fetch(context);
         renderAll(context, mgr, ids);
@@ -74,13 +102,23 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         return PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    private static PendingIntent shift(Context context, int id, int dir) {
+        Intent i = new Intent(context, WeatherWidgetProvider.class)
+            .setAction(ACTION_SHIFT)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            .putExtra("dir", dir)
+            .setData(Uri.parse("cirrus://shift/" + id + "/" + dir));
+        return PendingIntent.getBroadcast(context, id * 2 + (dir > 0 ? 1 : 0), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     static void render(Context context, AppWidgetManager mgr, int id) {
         Bundle opts = mgr.getAppWidgetOptions(id);
         int w = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
         int h = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 60);
         boolean forecast = w >= 180 && h >= 110;
         boolean wide = !forecast && w >= 180;
-        int layout = forecast ? R.layout.widget_forecast : wide ? R.layout.widget_wide : R.layout.widget_compact;
+        int kind = kindOf(mgr, id);
+        int layout = forecast && kind != 0 ? R.layout.widget_columns : forecast ? R.layout.widget_forecast : wide ? R.layout.widget_wide : R.layout.widget_compact;
         RemoteViews v = new RemoteViews(context.getPackageName(), layout);
 
         JSONObject json = WeatherRepo.cached(context);
@@ -136,7 +174,21 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         }
 
         PendingIntent open = openApp(context);
-        if (forecast) {
+        if (forecast && kind != 0) {
+            v.setTextViewText(R.id.w_temp, temp);
+            v.setOnClickPendingIntent(R.id.w_header, open);
+            int n = WeatherColumns.count(w);
+            JSONObject data = WeatherRepo.cached(context);
+            int total = WeatherColumns.total(data == null ? new JSONObject() : data, kind == 1);
+            int off = Math.max(0, Math.min(WeatherRepo.offset(context, id), Math.max(0, total - n)));
+            WeatherRepo.setOffset(context, id, off);
+            WeatherColumns.fill(context, v, data, kind == 1, off, n, h >= 150);
+            v.setViewVisibility(R.id.w_prev, off > 0 ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+            v.setViewVisibility(R.id.w_next, off + n < total ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+            v.setOnClickPendingIntent(R.id.w_prev, shift(context, id, -1));
+            v.setOnClickPendingIntent(R.id.w_next, shift(context, id, 1));
+            v.setOnClickPendingIntent(R.id.w_cols, open);
+        } else if (forecast) {
             v.setOnClickPendingIntent(R.id.w_header, open);
             String mode = WeatherRepo.mode(context, id);
             v.setTextViewText(R.id.w_toggle, "daily".equals(mode) ? "7 days" : "Hourly");
@@ -158,6 +210,6 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
             v.setOnClickPendingIntent(R.id.widget_root, open);
         }
         mgr.updateAppWidget(id, v);
-        if (forecast) mgr.notifyAppWidgetViewDataChanged(id, R.id.w_list);
+        if (forecast && kind == 0) mgr.notifyAppWidgetViewDataChanged(id, R.id.w_list);
     }
 }

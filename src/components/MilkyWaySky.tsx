@@ -33,7 +33,7 @@ export function MilkyWaySky({ epoch, lat, lon, facing, coreAlt, coreAz, glow, mo
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return undefined;
-    const id = requestAnimationFrame(() => drawSky(canvas, { epoch, lat, lon, facing, pitch, glow, moon }, W, H, 1.5));
+    const id = requestAnimationFrame(() => drawSky(canvas, { epoch, lat, lon, facing, pitch, glow, moon }, W, H, Math.min(3, Math.max(2, window.devicePixelRatio || 2))));
     return () => cancelAnimationFrame(id);
   }, [epoch, lat, lon, facing, pitch, glow, moon]);
 
