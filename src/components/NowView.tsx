@@ -46,7 +46,11 @@ import type { HistoryKey } from '../lib/history';
 import { ConditionHistorySheet } from './ConditionHistorySheet';
 import { Hero } from './Hero';
 import { MilkyWaySheet } from './MilkyWaySheet';
-import { milkyWaySummary, mwReopen } from '../lib/milkyWaySummary';
+import { MeteorSheet } from './MeteorSheet';
+import { nextShowerSummary } from '../lib/meteors';
+import { moonAltAz } from '../lib/sky';
+import { placeCtx, tonightDate } from '../lib/milkyWaySummary';
+import { milkyWaySummary, mwReopen, metReopen } from '../lib/milkyWaySummary';
 import { loadGlow } from '../lib/lightPollution';
 import { WeatherIcon } from './WeatherIcon';
 
@@ -322,6 +326,7 @@ export function NowView({
   const [hourOffset, setHourOffset] = useState(0);
   const [historyStat, setHistoryStat] = useState<StatItem | null>(null);
   const [mwOpen, setMwOpen] = useState(() => mwReopen.v);
+  const [metOpen, setMetOpen] = useState(() => metReopen.v);
   const [tilesSlot, setTilesSlot] = useState<HTMLElement | null>(null);
   // Sky darkness is read from cache; load it quietly so the tile and the sheet agree.
   const [glowTick, setGlowTick] = useState(0);
@@ -336,6 +341,10 @@ export function NowView({
   }, [data.place.latitude, data.place.longitude]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const mw = useMemo(() => milkyWaySummary(data, timeFormat), [data, timeFormat, glowTick]);
+  const met = useMemo(() => {
+    const ctx = placeCtx(data);
+    return nextShowerSummary(tonightDate(data), ctx, false, (e) => moonAltAz(e, ctx.lat, ctx.lon).altitude);
+  }, [data]);
   const closeHistory = useCallback(() => setHistoryStat(null), []);
   const [atStart, setAtStart] = useState(false);
   const [atEnd, setAtEnd] = useState(false);
@@ -755,9 +764,10 @@ export function NowView({
             return [
               card,
               <div key="hero-tiles-slot" className="hero-tiles-slot" ref={setTilesSlot} />,
+              <div key="sky-tiles" className="sky-tiles">
               <button
                 type="button"
-                className="stat-card stat-card--tap stat-card--wide mw-tile mw-tile--photo"
+                className="stat-card stat-card--tap mw-tile mw-tile--photo mw-tile--half"
                 key="milky-way-core"
                 onClick={() => setMwOpen(true)}
                 aria-haspopup="dialog"
@@ -770,7 +780,23 @@ export function NowView({
                 <span className="stat-label">Milky Way core</span>
                 <strong className="stat-value">{mw.value}</strong>
                 <span className="stat-sub">{mw.sub}</span>
-              </button>,
+              </button>
+                <button
+                  type="button"
+                  className="stat-card stat-card--tap mw-tile mw-tile--half met-tile"
+                  onClick={() => setMetOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-label={`Meteor showers: ${met.value}. ${met.sub}. Open`}
+                >
+                  <span className="stat-icon" style={{ color: '#bfe6ff', background: '#bfe6ff1c' }}>
+                    <Sparkles size={17} />
+                  </span>
+                  <ChevronRight className="stat-more" size={15} aria-hidden="true" />
+                  <span className="stat-label">Meteor showers</span>
+                  <strong className="stat-value">{met.value}</strong>
+                  <span className="stat-sub">{met.sub}</span>
+                </button>
+              </div>,
             ];
           })}
         </div>
@@ -789,6 +815,21 @@ export function NowView({
         }}
         onSearch={() => { mwReopen.v = true; onSearch?.(); }}
         onLocate={() => { mwReopen.v = true; onLocate?.(); }}
+        locating={locating}
+      />
+
+      <MeteorSheet
+        open={metOpen}
+        data={data}
+        timeFormat={timeFormat}
+        units={units}
+        onClose={() => {
+          if (document.querySelector('.search-overlay')) return;
+          metReopen.v = false;
+          setMetOpen(false);
+        }}
+        onSearch={() => { metReopen.v = true; onSearch?.(); }}
+        onLocate={() => { metReopen.v = true; onLocate?.(); }}
         locating={locating}
       />
 

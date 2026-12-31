@@ -6645,3 +6645,31 @@ button.stat-card:focus-visible {
 .mw-tile--photo .stat-label, .mw-tile--photo .stat-value, .mw-tile--photo .stat-sub { text-shadow: 0 1px 6px rgba(0,0,0,0.75); }
 .au-ticks--ends { display: flex; justify-content: space-between; align-items: center; font-size: 11px; opacity: 0.85; }
 .au-ticks--ends strong { font-size: 12px; }
+
+/* ---------- 2.3: Milky Way and Meteor tiles side by side, Meteor sheet ---------- */
+.sky-tiles { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sky-tiles .stat-card { min-height: 124px; }
+.mw-tile--half { padding-right: 14px; overflow: hidden; }
+.mw-tile--half .stat-value { font-size: 15.5px; line-height: 1.2; }
+.mw-tile--half .stat-sub { font-size: 11px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mw-tile--photo.mw-tile--half::before {
+  background-position: 76% 50%;
+  -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,0.18) 0%, rgba(0,0,0,0.6) 45%, rgba(0,0,0,0.95) 100%);
+  mask-image: linear-gradient(90deg, rgba(0,0,0,0.18) 0%, rgba(0,0,0,0.6) 45%, rgba(0,0,0,0.95) 100%);
+}
+.met-tile { position: relative; isolation: isolate; overflow: hidden; }
+.met-tile::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: url('./assets/meteors/tile.svg') 50% 50% / cover no-repeat;
+  opacity: 0.95;
+}
+.met-tile .stat-label, .met-tile .stat-value, .met-tile .stat-sub { text-shadow: 0 1px 6px rgba(0,0,0,0.85); }
+.mt-stage { touch-action: pan-y; }
+.mt-stage .mt-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.mt-rad-label { fill: #bfe6ff; }
+.mt-years { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 14px 8px; }
+.mt-years button { min-height: 36px; padding: 6px 4px; border-radius: 12px; border: 1px solid var(--mw-line); background: var(--mw-surface); color: var(--mw-text); font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer; }
+.mt-years button.is-active { background: rgba(160,200,255,0.25); border-color: rgba(160,200,255,0.7); }
+.mt-tip .mw-list { margin-top: 0; }
+.mt-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; }
+@media (prefers-reduced-motion: reduce) { .mt-stage .mt-over { display: none; } }

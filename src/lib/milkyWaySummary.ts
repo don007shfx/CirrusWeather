@@ -94,3 +94,6 @@ export function directionRange(n: Night, ctx: PlaceCtx): string {
 
 /** Set while the Galactic core page changes the place, so it opens again once the new forecast loads. */
 export const mwReopen = { v: false };
+
+/** Same, for the Meteor showers page. */
+export const metReopen = { v: false };
