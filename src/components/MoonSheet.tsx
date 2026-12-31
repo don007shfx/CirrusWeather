@@ -583,14 +583,18 @@ export function MoonSheet({ open, data, timeFormat, onClose }: MoonSheetProps) {
               </g>
             )}
             {(mode === 'hourly' || offset === 0) && up && (
-              <g transform={`translate(${nowM.x - 11} ${nowM.y - 11}) scale(${22 / 60})`}>
-                <circle cx="30" cy="30" r="40" fill="rgba(188,214,255,0.22)" />
-                <MoonPhase
-                  size={60}
-                  illumination={info.illumination}
-                  waxing={info.waxing}
-                  view={{ epoch: instant, latitude, longitude }}
-                />
+              <g>
+                <circle cx={nowM.x} cy={nowM.y} r="14" fill="rgba(188,214,255,0.22)" />
+                <foreignObject x={nowM.x - 11} y={nowM.y - 11} width="22" height="22">
+                  <div style={{ width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <MoonPhase
+                      size={24}
+                      illumination={info.illumination}
+                      waxing={info.waxing}
+                      view={{ epoch: instant, latitude, longitude }}
+                    />
+                  </div>
+                </foreignObject>
               </g>
             )}
           </svg>
