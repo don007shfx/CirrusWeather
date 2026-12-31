@@ -13,7 +13,7 @@ interface SettingsViewProps {
   onClose: () => void;
 }
 
-export const APP_VERSION = '2.3.6';
+export const APP_VERSION = '2.3.7';
 export const APP_RELEASE_DATE = 'December 30, 2026';
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
@@ -239,6 +239,7 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
   const [updating, setUpdating] = useState(false);
   const [releases, setReleases] = useState<AppRelease[] | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickSel, setPickSel] = useState<string>('');
   const [checkFailed, setCheckFailed] = useState(false);
   const androidApp = isAndroidApp();
   const refreshReleases = () =>
@@ -342,11 +343,14 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
                 className={`about-update${upToDate ? ' is-updated' : ''}`}
                 disabled={updating || (latest === null && !checkFailed)}
                 onClick={() => {
-                  if (releases) setPickerOpen(true);
-                  else setUpdateNote('Checking…');
+                  if (releases) {
+                    setPickSel(releases[0]?.version ?? '');
+                    setPickerOpen(true);
+                  } else setUpdateNote('Checking…');
                   refreshReleases().then((list) => {
                     if (list) {
                       setUpdateNote('');
+                      setPickSel(list[0]?.version ?? '');
                       setPickerOpen(true);
                     }
                   });
@@ -375,17 +379,10 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
                       <li key={r.version}>
                         <button
                           type="button"
-                          className={cmp === 0 ? 'is-current' : ''}
+                          className={(cmp === 0 ? 'is-current ' : '') + (pickSel === r.version ? 'is-selected' : '')}
+                          aria-pressed={pickSel === r.version}
                           disabled={updating}
-                          onClick={() => {
-                            setUpdating(true);
-                            setUpdateNote('Downloading ' + r.version + '…');
-                            setPickerOpen(false);
-                            installAppRelease(r)
-                              .then((note) => setUpdateNote(note))
-                              .catch((err: unknown) => setUpdateNote(err instanceof Error ? err.message : 'Could not download that version.'))
-                              .finally(() => setUpdating(false));
-                          }}
+                          onClick={() => setPickSel(r.version)}
                         >
                           <b>{r.version}</b>
                           <span>{tag}</span>
@@ -394,6 +391,28 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
                     );
                   })}
                 </ul>
+                {(() => {
+                  const chosen = releases.find((r) => r.version === pickSel) ?? releases[0];
+                  return (
+                    <button
+                      type="button"
+                      className="ver-install"
+                      disabled={updating || !chosen}
+                      onClick={() => {
+                        if (!chosen) return;
+                        setUpdating(true);
+                        setUpdateNote('Downloading ' + chosen.version + '…');
+                        setPickerOpen(false);
+                        installAppRelease(chosen)
+                          .then((note) => setUpdateNote(note))
+                          .catch((err: unknown) => setUpdateNote(err instanceof Error ? err.message : 'Could not download that version.'))
+                          .finally(() => setUpdating(false));
+                      }}
+                    >
+                      {chosen ? 'Install ' + chosen.version : 'Install'}
+                    </button>
+                  );
+                })()}
               </div>
             </div>
           )}

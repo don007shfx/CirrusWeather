@@ -6725,3 +6725,7 @@ button.stat-card:focus-visible {
 .ver-list button { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border, rgba(255,255,255,0.18)); background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .ver-list button.is-current { border-color: #2fbf6b; color: #2fbf6b; }
 .ver-list span { font-size: 12px; opacity: 0.8; }
+.ver-list button.is-selected { border-color: #4da3ff; background: rgba(77,163,255,0.16); }
+.ver-list button.is-current.is-selected { border-color: #2fbf6b; background: rgba(47,191,107,0.16); }
+.ver-install { width: 100%; margin-top: 12px; padding: 13px; border-radius: 12px; border: 0; background: #4da3ff; color: #06121f; font: inherit; font-weight: 700; cursor: pointer; }
+.ver-install:disabled { opacity: 0.5; }
