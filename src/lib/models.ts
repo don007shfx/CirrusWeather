@@ -29,7 +29,7 @@ export const MODELS: ForecastModel[] = [
   {
     id: 'current_accurate',
     code: 'LIVE',
-    name: 'Current Accurate Model',
+    name: 'Most Accurate Model',
     agency: 'Cirrus · switches by itself',
     coverage: 'Automatic',
     description:

@@ -230,7 +230,7 @@ export function saveMilkyWayGear(gear: MilkyWayGear): void {
   write('cirrus.milkyway.gear.v1', gear);
 }
 
-/** The model the Current Accurate Model last picked. */
+/** The model the Most Accurate Model last picked. */
 export function loadAutoModel(): ModelId {
   const stored = read<unknown>(KEYS.autoModel, DEFAULT_MODEL);
   return isModelId(stored) && stored !== 'current_accurate' ? stored : DEFAULT_MODEL;

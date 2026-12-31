@@ -141,7 +141,7 @@ export default function App() {
   const [place, setPlace] = useState<Place | null>(() => loadPlace());
   const [modelId, setModelId] = useState<ModelId>(() => loadModel());
   const [autoPick, setAutoPick] = useState<ModelId>(() => loadAutoModel());
-  /** The model actually requested: the user's choice, or the current pick of the Current Accurate Model. */
+  /** The model actually requested: the user's choice, or the current pick of the Most Accurate Model. */
   const effectiveModelId: ModelId = modelId === 'current_accurate' ? autoPick : modelId;
   const [unitsPref, setUnitsPref] = useState<UnitPreference>(() => loadUnits());
   const [theme, setTheme] = useState<ThemePreference>(() => loadTheme());
@@ -299,7 +299,7 @@ export default function App() {
   }, [timeFormat]);
 
   /* ---------------- Fetch forecast ---------------- */
-  /* Current Accurate Model: re-score every model now and every 15 minutes. */
+  /* Most Accurate Model: re-score every model now and every 15 minutes. */
   useEffect(() => {
     if (modelId !== 'current_accurate' || !place) return;
     let controller = new AbortController();
@@ -610,7 +610,7 @@ export default function App() {
 
   const pickedModel = getModel(effectiveModelId);
   const model =
-    modelId === 'current_accurate' ? { ...pickedModel, name: `Current accurate · ${pickedModel.name}` } : pickedModel;
+    modelId === 'current_accurate' ? { ...pickedModel, name: `Most accurate · ${pickedModel.name}` } : pickedModel;
   const hasContent = (phase === 'ready' || phase === 'refreshing') && data !== null && place !== null;
   const showLocationBar = place !== null && phase !== 'locating';
   const showPullIndicator = pullDistance > 0 || pullRefreshing;
