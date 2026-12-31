@@ -1,4 +1,5 @@
 export type ModelId =
+  | 'current_accurate'
   | 'best_match'
   | 'ecmwf_ifs025'
   | 'ecmwf_aifs025_single'
@@ -25,6 +26,16 @@ export interface ForecastModel {
 }
 
 export const MODELS: ForecastModel[] = [
+  {
+    id: 'current_accurate',
+    code: 'LIVE',
+    name: 'Current Accurate Model',
+    agency: 'Cirrus · switches by itself',
+    coverage: 'Automatic',
+    description:
+      'Scores every model over the past hour and uses the most accurate one, checking again every 15 minutes.',
+    tint: '#7be0a6',
+  },
   {
     id: 'best_match',
     code: 'AUTO',
@@ -135,10 +146,13 @@ export const MODELS: ForecastModel[] = [
   },
 ];
 
+/** Models that can be requested from Open-Meteo (everything except the automatic picker). */
+export const REAL_MODELS = MODELS.filter((m) => m.id !== 'current_accurate');
+
 export const DEFAULT_MODEL: ModelId = 'best_match';
 
 export function getModel(id: string | null | undefined): ForecastModel {
-  return MODELS.find((model) => model.id === id) ?? MODELS[0];
+  return MODELS.find((model) => model.id === id) ?? REAL_MODELS[0];
 }
 
 export function isModelId(value: unknown): value is ModelId {

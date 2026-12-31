@@ -45,7 +45,102 @@ interface RadarViewProps {
   locating: boolean;
 }
 
-type Layer = 'precip' | 'wind' | 'fire';
+type Layer = 'precip' | 'wind' | 'fire' | 'stack';
+type StackKey = 'rain' | 'precip' | 'clouds' | 'wind' | 'fire' | 'smoke';
+type StackState = Record<StackKey, { on: boolean; pct: number }>;
+const STACK_KEY = 'cirrus.radar.stack.v1';
+const STACK_ROWS: Array<{ key: StackKey; name: string; source: string }> = [
+  { key: 'rain', name: 'Rain/Snow', source: 'RainViewer' },
+  { key: 'precip', name: 'Precipitation', source: 'LibreWXR' },
+  { key: 'clouds', name: 'Clouds', source: 'Infrared satellite' },
+  { key: 'wind', name: 'Wind', source: 'Live flow' },
+  { key: 'fire', name: 'Fire', source: 'NASA FIRMS' },
+  { key: 'smoke', name: 'Smoke', source: 'FireSmoke Canada' },
+];
+function loadStack(): StackState {
+  const base = {} as StackState;
+  let saved: Partial<Record<StackKey, { on?: unknown; pct?: unknown }>> = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(STACK_KEY) ?? '{}') ?? {};
+  } catch {
+    saved = {};
+  }
+  for (const row of STACK_ROWS) {
+    const item = saved[row.key];
+    base[row.key] = {
+      on: typeof item?.on === 'boolean' ? item.on : true,
+      pct: typeof item?.pct === 'number' ? Math.min(100, Math.max(10, item.pct)) : 100,
+    };
+  }
+  return base;
+}
+
+/** Plays one radar source's frames as two cross-fading tile layers; seconds is the time into the loop. */
+function createRadarAnimator(map: L.Map, radar: RadarData, zBase: number, getScale: () => number) {
+  const list = radar.frames;
+  const layerOffsets = buildOffsets(list);
+  const total = layerOffsets[layerOffsets.length - 1] || 0;
+  let baseIndex = -1;
+  let nextIndex = -1;
+  let baseLayer: L.TileLayer | null = null;
+  let nextLayer: L.TileLayer | null = null;
+  const create = (index: number, z: number) =>
+    L.tileLayer(radarTileUrl(radar, list[index]), {
+      opacity: 0,
+      zIndex: z,
+      maxNativeZoom: 8,
+      maxZoom: SATELLITE_MAX_ZOOM,
+      className: 'radar-tiles',
+      attribution: `Radar &copy; ${RADAR_SOURCES[radar.source].label}`,
+    }).addTo(map);
+  const drop = (l: L.TileLayer | null) => {
+    if (l) map.removeLayer(l);
+  };
+  const apply = (seconds: number) => {
+    const count = list.length;
+    const pos = Math.min(positionForOffset(layerOffsets, seconds), Math.max(count - 1, 0));
+    const base = Math.min(Math.floor(pos), count - 1);
+    const blend = base < count - 1 ? pos - base : 0;
+    const wantedNext = base < count - 1 ? base + 1 : -1;
+    if (base !== baseIndex) {
+      if (nextLayer && nextIndex === base) {
+        drop(baseLayer);
+        baseLayer = nextLayer;
+        baseIndex = base;
+        nextLayer = null;
+        nextIndex = -1;
+        baseLayer.setZIndex(zBase);
+      } else {
+        drop(baseLayer);
+        drop(nextLayer);
+        baseIndex = base;
+        nextIndex = -1;
+        baseLayer = create(base, zBase);
+        nextLayer = null;
+      }
+    }
+    if (wantedNext >= 0 && wantedNext !== nextIndex) {
+      drop(nextLayer);
+      nextIndex = wantedNext;
+      nextLayer = create(wantedNext, zBase + 1);
+    } else if (wantedNext < 0 && nextLayer) {
+      drop(nextLayer);
+      nextLayer = null;
+      nextIndex = -1;
+    }
+    const scale = getScale();
+    baseLayer?.setOpacity((1 - blend) * RADAR_OPACITY * scale);
+    nextLayer?.setOpacity(blend * RADAR_OPACITY * scale);
+  };
+  return {
+    total,
+    apply,
+    dispose: () => {
+      drop(baseLayer);
+      drop(nextLayer);
+    },
+  };
+}
 type FireRange = 'today' | '24hrs';
 type FireMode = 'firms' | 'firesmoke';
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -360,6 +455,16 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
   const { place, timezone } = data;
 
   const [layer, setLayer] = useState<Layer>('precip');
+  const [stack, setStack] = useState<StackState>(() => loadStack());
+  const stackRef = useRef(stack);
+  stackRef.current = stack;
+  const layerRef = useRef<Layer>('precip');
+  layerRef.current = layer;
+  const lastSingleLayerRef = useRef<Layer>('precip');
+  const [stackRadar, setStackRadar] = useState<Partial<Record<'rain' | 'precip', RadarData>>>({});
+  const fireLayerRef = useRef<L.Layer | null>(null);
+  const smokeOverlayRef = useRef<L.ImageOverlay | null>(null);
+  const isStack = layer === 'stack';
   const [windMode, setWindModeState] = useState<WindMode>(() => loadWindMode());
   const setWindMode = (mode: WindMode) => {
     setWindModeState(mode);
@@ -450,6 +555,10 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
   const [smokeStatus, setSmokeStatus] = useState<LoadStatus>('idle');
   const [smokeHour, setSmokeHour] = useState<number | null>(null);
   const [smokeReloadKey, setSmokeReloadKey] = useState(0);
+  const cloudsActive = (layer === 'precip' && infrared) || (isStack && stack.clouds.on);
+  const windLiveActive = (layer === 'wind' && windMode === 'live') || (isStack && stack.wind.on);
+  const fireTilesActive = (layer === 'fire' && !smokeActive) || (isStack && stack.fire.on);
+  const smokeOverlayActive = smokeActive || (isStack && northAmerica && stack.smoke.on);
 
   const placeRef = useRef(place);
   placeRef.current = place;
@@ -601,7 +710,7 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
   /* ---------------- NASA FIRMS fire tiles ---------------- */
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || layer !== 'fire' || smokeActive) return;
+    if (!map || !mapReady || !fireTilesActive) return;
     let disposed = false;
     let loaded = false;
     let loadedTiles = 0;
@@ -626,7 +735,7 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
       minZoom: 2,
       maxZoom: SATELLITE_MAX_ZOOM,
       zIndex: 25,
-      opacity: 0.95,
+      opacity: layerRef.current === 'stack' ? 0.95 * (stackRef.current.fire.pct / 100) : 0.95,
       className: 'fire-tiles',
       attribution: FIRMS_ATTRIBUTION,
       onTileLoaded: () => {
@@ -638,6 +747,7 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
       },
     });
     fireLayer.addTo(map);
+    fireLayerRef.current = fireLayer;
     // Keep the loading note from staying on screen if no tile answers.
     const timer = window.setTimeout(() => {
       if (loadedTiles === 0 && failedTiles > 0) markError();
@@ -646,14 +756,15 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
     return () => {
       disposed = true;
       window.clearTimeout(timer);
+      fireLayerRef.current = null;
       map.removeLayer(fireLayer);
     };
-  }, [mapReady, layer, smokeActive, fireRange, fireReloadKey, refreshKey]);
+  }, [mapReady, fireTilesActive, fireRange, fireReloadKey, refreshKey]);
 
   /* ---------------- FireSmoke Canada smoke forecast overlay ---------------- */
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || layer !== 'fire' || !smokeActive) return;
+    if (!map || !mapReady || !smokeOverlayActive) return;
     let disposed = false;
     let overlay: L.ImageOverlay | null = null;
     setSmokeStatus('loading');
@@ -691,20 +802,22 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
         return;
       }
       overlay = L.imageOverlay(url, FIRESMOKE_BOUNDS, {
-        opacity: 0.72,
+        opacity: layerRef.current === 'stack' ? 0.72 * (stackRef.current.smoke.pct / 100) : 0.72,
         zIndex: 24,
         className: 'smoke-image',
         attribution: FIRESMOKE_ATTRIBUTION,
       }).addTo(map);
+      smokeOverlayRef.current = overlay;
       setSmokeHour(hour);
       setSmokeStatus('ready');
     })();
 
     return () => {
       disposed = true;
+      smokeOverlayRef.current = null;
       if (overlay) map.removeLayer(overlay);
     };
-  }, [mapReady, layer, smokeActive, smokeReloadKey, refreshKey]);
+  }, [mapReady, smokeOverlayActive, smokeReloadKey, refreshKey]);
 
   /* ---------------- Radar frames ---------------- */
   const lastRefreshRef = useRef(refreshKey);
@@ -740,7 +853,7 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
 
   /* ---------------- Infrared satellite clouds (Weather radar) ---------------- */
   useEffect(() => {
-    if (layer !== 'precip' || !infrared) return;
+    if (!cloudsActive) return;
     const controller = new AbortController();
     const force = lastCloudRefreshRef.current !== refreshKey;
     lastCloudRefreshRef.current = refreshKey;
@@ -758,7 +871,7 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
         setCloudStatus('error');
       });
     return () => controller.abort();
-  }, [layer, infrared, cloudReloadKey, refreshKey]);
+  }, [cloudsActive, cloudReloadKey, refreshKey]);
 
   /* ---------------- Infrared cloud tile layer ----------------
      The latest hourly infrared image shows the current cloud cover. It sits
@@ -766,10 +879,10 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
      stay readable over the clouds. */
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || layer !== 'precip' || !infrared || !clouds || clouds.frames.length === 0) return;
+    if (!map || !mapReady || !cloudsActive || !clouds || clouds.frames.length === 0) return;
     const latest = clouds.frames.reduce((a, b) => (b.time > a.time ? b : a));
     const cloudLayer = L.tileLayer(infraredTileUrl(clouds, latest), {
-      opacity: INFRARED_OPACITY * opacityScaleRef.current,
+      opacity: INFRARED_OPACITY * (layerRef.current === 'stack' ? stackRef.current.clouds.pct / 100 : opacityScaleRef.current),
       zIndex: 3,
       maxNativeZoom: INFRARED_MAX_NATIVE_ZOOM,
       maxZoom: SATELLITE_MAX_ZOOM,
@@ -781,7 +894,7 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
       cloudLayerRef.current = null;
       map.removeLayer(cloudLayer);
     };
-  }, [mapReady, layer, infrared, clouds]);
+  }, [mapReady, cloudsActive, clouds]);
 
   const frames = radar?.frames ?? [];
   const offsets = useMemo(() => buildOffsets(frames), [frames]);
@@ -913,11 +1026,67 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
     };
   }, [mapReady, radar, layer]);
 
+  /* ---------------- Stacked Radar: frames, animation and live opacity ---------------- */
+  useEffect(() => {
+    if (!isStack) return;
+    const controller = new AbortController();
+    (['rain', 'precip'] as const).forEach((key) => {
+      if (!stack[key].on || stackRadar[key]) return;
+      fetchRadarFrames(key === 'rain' ? 'rainviewer' : 'librewxr', controller.signal, false)
+        .then((payload) => {
+          if (!controller.signal.aborted) setStackRadar((prev) => ({ ...prev, [key]: payload }));
+        })
+        .catch(() => {});
+    });
+    return () => controller.abort();
+  }, [isStack, stack.rain.on, stack.precip.on, stackRadar.rain, stackRadar.precip]);
+
+  useEffect(() => {
+    // New data when the app refreshes.
+    setStackRadar({});
+  }, [refreshKey, radarReloadKey]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !isStack) return;
+    const animators: Array<ReturnType<typeof createRadarAnimator>> = [];
+    if (stack.rain.on && stackRadar.rain && stackRadar.rain.frames.length)
+      animators.push(createRadarAnimator(map, stackRadar.rain, 10, () => stackRef.current.rain.pct / 100));
+    if (stack.precip.on && stackRadar.precip && stackRadar.precip.frames.length)
+      animators.push(createRadarAnimator(map, stackRadar.precip, 12, () => stackRef.current.precip.pct / 100));
+    if (animators.length === 0) return;
+    const periodMs = Math.max(...animators.map((a) => (a.total / 60) * RADAR_MINUTE_MS), 1000);
+    let rafId = 0;
+    let startedAt = performance.now();
+    const tick = (now: number) => {
+      const p = ((now - startedAt) % periodMs) / periodMs;
+      animators.forEach((a) => a.apply(p * a.total));
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+      animators.forEach((a) => a.dispose());
+    };
+  }, [mapReady, isStack, stack.rain.on, stack.precip.on, stackRadar.rain, stackRadar.precip]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STACK_KEY, JSON.stringify(stack));
+    } catch {
+      /* storage may be unavailable */
+    }
+    if (layerRef.current !== 'stack') return;
+    cloudLayerRef.current?.setOpacity(INFRARED_OPACITY * (stack.clouds.pct / 100));
+    (fireLayerRef.current as L.GridLayer | null)?.setOpacity(0.95 * (stack.fire.pct / 100));
+    smokeOverlayRef.current?.setOpacity(0.72 * (stack.smoke.pct / 100));
+  }, [stack]);
+
   /* ---------------- Wind particle layer ---------------- */
   useEffect(() => {
     const map = mapRef.current;
     const canvas = canvasRef.current;
-    if (!map || !canvas || layer !== 'wind' || windMode !== 'live') return;
+    if (!map || !canvas || !windLiveActive) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -1098,7 +1267,7 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
       map.off('moveend', onMoveEnd);
       clearCanvas();
     };
-  }, [mapReady, layer, windMode, model.id, units, windReloadKey, refreshKey]);
+  }, [mapReady, windLiveActive, model.id, units, windReloadKey, refreshKey]);
 
   /* ---------------- Derived labels ---------------- */
   const nowSeconds = Date.now() / 1000;
@@ -1183,7 +1352,28 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
         </button>
       </div>
 
-      <div className="layer-tabs" role="tablist" aria-label="Radar layer">
+      <label className="stack-switch">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={isStack}
+          onChange={(e) => {
+            if (e.target.checked) {
+              if (layer !== 'stack') lastSingleLayerRef.current = layer;
+              setLayer('stack');
+            } else {
+              setLayer(lastSingleLayerRef.current);
+            }
+          }}
+        />
+        <span className="stack-switch-track" aria-hidden="true" />
+        <span>
+          <strong>Stacked Radar</strong>
+          <small>Rain, clouds, wind, fire and smoke on one map</small>
+        </span>
+      </label>
+
+      {!isStack && <div className="layer-tabs" role="tablist" aria-label="Radar layer">
         <button
           type="button"
           role="tab"
@@ -1258,13 +1448,14 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
             </small>
           </span>
         </button>
-      </div>
+      </div>}
 
       <div className={`radar-map-wrap ${layer === 'wind' && windMode === 'windy' ? 'is-windy' : ''}`}>
         <div ref={mapElRef} className="radar-map" aria-label={`Map centred on ${place.name}`} />
         <canvas
           ref={canvasRef}
-          className={`wind-canvas ${layer === 'wind' && windMode === 'live' ? 'is-visible' : ''}`}
+          className={`wind-canvas ${windLiveActive ? 'is-visible' : ''}`}
+          style={isStack ? { opacity: stack.wind.pct / 100 } : undefined}
           aria-hidden="true"
         />
         {layer === 'wind' && windMode === 'windy' && (
@@ -1382,7 +1573,50 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
         )}
       </div>
 
-      {layer === 'precip' ? (
+      {isStack ? (
+        <section className="panel radar-controls stack-controls">
+          <span className="eyebrow small">Stacked Radar · layers and opacity</span>
+          {STACK_ROWS.map((row) => {
+            const item = stack[row.key];
+            const unavailable = row.key === 'smoke' && !northAmerica;
+            return (
+              <div key={row.key} className={`stack-row ${item.on && !unavailable ? '' : 'is-off'}`}>
+                <label className="stack-row-name">
+                  <input
+                    type="checkbox"
+                    checked={item.on && !unavailable}
+                    disabled={unavailable}
+                    onChange={(e) =>
+                      setStack((prev) => ({ ...prev, [row.key]: { ...prev[row.key], on: e.target.checked } }))
+                    }
+                  />
+                  <span>
+                    <strong>{row.name}</strong>
+                    <small>{unavailable ? 'North America only' : row.source}</small>
+                  </span>
+                </label>
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  step={5}
+                  value={item.pct}
+                  aria-label={`${row.name} opacity`}
+                  disabled={!item.on || unavailable}
+                  onChange={(e) =>
+                    setStack((prev) => ({ ...prev, [row.key]: { ...prev[row.key], pct: Number(e.target.value) } }))
+                  }
+                />
+                <span className="stack-pct">{item.pct}%</span>
+              </div>
+            );
+          })}
+          <p className="radar-hint">
+            All six layers share this one map, so zoom and position stay the same as the other radar views. Use the
+            Satellite button on the map for a daylight base. Rain and precipitation loop through the latest frames.
+          </p>
+        </section>
+      ) : layer === 'precip' ? (
         <section className="panel radar-controls">
           <div className="radar-now-row">
             <div className="radar-now-copy">
@@ -1512,7 +1746,6 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
             />
             <span>{opacityPct}%</span>
           </label>
-          <AviationPanel latitude={place.latitude} longitude={place.longitude} units={units} />
           <p className="radar-hint">
             Radar tiles from {RADAR_SOURCES[radarSource].label}. The radar moves minute by minute and fades between the
             10-minute frames. Press Weather radar again for the {RADAR_SOURCES[otherRadarSource].label} radar. The last
@@ -1696,6 +1929,8 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
           </p>
         </section>
       )}
+
+      <AviationPanel latitude={place.latitude} longitude={place.longitude} units={units} />
 
       <p className="data-credit">
         Radar tiles by RainViewer &amp; LibreWXR · Infrared clouds by LibreWXR · Wind by Open-Meteo &amp; Windy.com ·

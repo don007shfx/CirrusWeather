@@ -37,11 +37,14 @@ import { fetchWeatherAlerts } from './lib/alerts';
 import { fetchCloudCeiling } from './lib/ceiling';
 import { getDevicePosition } from './lib/location';
 import { getModel, type ModelId } from './lib/models';
+import { AUTO_MODEL_INTERVAL_MS, pickMostAccurateModel } from './lib/autoModel';
 import { applySensor, type WeatherSensor } from './lib/sensors';
 import {
   clearSensor,
   loadCachedForecast,
   loadModel,
+  loadAutoModel,
+  saveAutoModel,
   loadPlace,
   loadSensor,
   loadTheme,
@@ -137,6 +140,9 @@ function LocatingState() {
 export default function App() {
   const [place, setPlace] = useState<Place | null>(() => loadPlace());
   const [modelId, setModelId] = useState<ModelId>(() => loadModel());
+  const [autoPick, setAutoPick] = useState<ModelId>(() => loadAutoModel());
+  /** The model actually requested: the user's choice, or the current pick of the Current Accurate Model. */
+  const effectiveModelId: ModelId = modelId === 'current_accurate' ? autoPick : modelId;
   const [unitsPref, setUnitsPref] = useState<UnitPreference>(() => loadUnits());
   const [theme, setTheme] = useState<ThemePreference>(() => loadTheme());
   const [timeFormat, setTimeFormat] = useState<TimeFormat>(() => loadTimeFormat());
@@ -293,6 +299,28 @@ export default function App() {
   }, [timeFormat]);
 
   /* ---------------- Fetch forecast ---------------- */
+  /* Current Accurate Model: re-score every model now and every 15 minutes. */
+  useEffect(() => {
+    if (modelId !== 'current_accurate' || !place) return;
+    let controller = new AbortController();
+    const run = () => {
+      controller.abort();
+      controller = new AbortController();
+      const signal = controller.signal;
+      pickMostAccurateModel(place.latitude, place.longitude, signal).then((best) => {
+        if (signal.aborted || !best) return;
+        saveAutoModel(best);
+        setAutoPick(best);
+      });
+    };
+    run();
+    const timer = window.setInterval(run, AUTO_MODEL_INTERVAL_MS);
+    return () => {
+      window.clearInterval(timer);
+      controller.abort();
+    };
+  }, [modelId, place?.latitude, place?.longitude]);
+
   useEffect(() => {
     if (!place) return;
     const controller = new AbortController();
@@ -300,7 +328,7 @@ export default function App() {
     setPhase(hasDataForPlace ? 'refreshing' : 'loading');
     setError('');
 
-    fetchForecast(place, modelId, controller.signal)
+    fetchForecast(place, effectiveModelId, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
         dataRef.current = result;
@@ -312,12 +340,13 @@ export default function App() {
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         setPullRefreshing(false);
-        if (modelId !== 'best_match' && err instanceof ApiError && err.status === 400) {
+        if (effectiveModelId !== 'best_match' && err instanceof ApiError && err.status === 400) {
           setToast({
-            message: `${getModel(modelId).name} is not available for this place. Switched to Best match.`,
+            message: `${getModel(effectiveModelId).name} is not available for this place. Switched to Best match.`,
             tone: 'info',
           });
-          setModelId('best_match');
+          if (modelId === 'current_accurate') setAutoPick('best_match');
+          else setModelId('best_match');
           return;
         }
         const message = err instanceof Error ? err.message : 'The forecast could not be loaded.';
@@ -333,7 +362,7 @@ export default function App() {
       });
 
     return () => controller.abort();
-  }, [place, modelId, reloadKey]);
+  }, [place, effectiveModelId, reloadKey]);
 
   /* ---------------- Air quality, aurora, last year, accuracy ---------------- */
   const dataPlaceId = data?.place.id ?? '';
@@ -368,9 +397,9 @@ export default function App() {
     const placeId = place.id;
     const controller = new AbortController();
     const samePlace = extrasPlaceRef.current === placeId;
-    const sameModel = extrasModelRef.current === modelId;
+    const sameModel = extrasModelRef.current === effectiveModelId;
     extrasPlaceRef.current = placeId;
-    extrasModelRef.current = modelId;
+    extrasModelRef.current = effectiveModelId;
     if (!samePlace) {
       setExtras(EMPTY_EXTRAS);
     } else if (!sameModel) {
@@ -400,7 +429,7 @@ export default function App() {
         fetchAirQuality(place.latitude, place.longitude, controller.signal),
         fetchAurora(place.latitude, controller.signal),
         fetchLastYearForecast(place.latitude, place.longitude, date, controller.signal),
-        fetchForecastAccuracy(place.latitude, place.longitude, modelId, controller.signal),
+        fetchForecastAccuracy(place.latitude, place.longitude, effectiveModelId, controller.signal),
         fetchWeatherAlerts(place.latitude, place.longitude, place.countryCode, controller.signal),
         fetchCloudCeiling(place.latitude, place.longitude, place.countryCode, controller.signal),
       ]);
@@ -421,7 +450,7 @@ export default function App() {
       controller.abort();
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
-  }, [place, dataPlaceId, dataLocalDate, reloadKey, modelId, extrasRetry]);
+  }, [place, dataPlaceId, dataLocalDate, reloadKey, effectiveModelId, extrasRetry]);
 
   /* ---------------- Pull to refresh ---------------- */
   const triggerRefresh = useCallback(() => {
@@ -579,7 +608,9 @@ export default function App() {
     setReloadKey((key) => key + 1);
   }, []);
 
-  const model = getModel(modelId);
+  const pickedModel = getModel(effectiveModelId);
+  const model =
+    modelId === 'current_accurate' ? { ...pickedModel, name: `Current accurate · ${pickedModel.name}` } : pickedModel;
   const hasContent = (phase === 'ready' || phase === 'refreshing') && data !== null && place !== null;
   const showLocationBar = place !== null && phase !== 'locating';
   const showPullIndicator = pullDistance > 0 || pullRefreshing;
@@ -856,6 +887,7 @@ export default function App() {
       <ModelSheet
         open={modelOpen}
         modelId={modelId}
+        autoPick={autoPick}
         placeName={place?.name ?? 'this place'}
         latitude={place?.latitude ?? DEFAULT_PLACE.latitude}
         longitude={place?.longitude ?? DEFAULT_PLACE.longitude}

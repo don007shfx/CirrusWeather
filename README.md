@@ -7,7 +7,7 @@ Built with **React 19 + TypeScript + Vite**, wrapped for Android with **Capacito
 - **Website:** <https://cirrusweather.360now.uk>
 - **Project page:** <https://don007shfx.github.io/CirrusWeather/>
 - **Repository:** <https://github.com/don007shfx/CirrusWeather>
-- **Android download:** [`release/Cirrus-2.3.1-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.3.1-debug.apk) (or `cirrusweather-2.3.1.apk` on the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
+- **Android download:** [`release/Cirrus-2.3.2-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.3.2-debug.apk) (or `cirrusweather-2.3.2.apk` on the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
 - **Donations:** <https://PayPal.me/DonAbraham334>
 
 ![Cirrus — Now screen](screenshots/01-now.png)
@@ -24,7 +24,7 @@ Open <https://cirrusweather.360now.uk> in a modern browser on a phone or a compu
 
 ### As an Android app
 
-1. Download the APK: [`release/Cirrus-2.3.1-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.3.1-debug.apk). On GitHub you can also open the file and press the download button.
+1. Download the APK: [`release/Cirrus-2.3.2-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.3.2-debug.apk). On GitHub you can also open the file and press the download button.
 2. Copy the APK to an Android phone (Android 8.0 or newer) and open it.
 3. Android asks you to allow installs from the browser or file manager you used. Allow it, then press **Install**.
 4. Open **Cirrus**. On first launch, allow location access to load the weather where you are. You can also search for a city.
@@ -32,7 +32,7 @@ Open <https://cirrusweather.360now.uk> in a modern browser on a phone or a compu
 
 - Package: `com.cirrus.weather`
 - App name: Cirrus
-- Version: 2.3.1 (versionCode 50)
+- Version: 2.3.2 (versionCode 51)
 - Min Android: 8.0 (API 26); built against API 37
 - Permissions: Internet, fine location, coarse location (foreground only — no background location), and permission to install an update APK
 
@@ -237,6 +237,7 @@ Infrared clouds and Credits check (browser, 384 × 693, 390 × 844 and 320 × 70
 - The **Infrared clouds** button turned the layer off (no infrared tiles, attribution removed) and saved `cirrus.radar.infrared.v1 = false`; it stayed off after a reload, and pressing it again turned the layer back on. No page overflow at 390 or 320 width.
 - Settings → About showed, after two blank lines below Donations, the **Credits:** heading and four groups: Now (13 sources), Forecast (4), Radar (9) and App (5), 31 clickable links in total. In the Now group were Open-Meteo Forecast, Air Quality, Historical (ERA5), Previous Runs and Geocoding APIs, NOAA SWPC, NWS API, ECCC MSC GeoMet, metars.eu, OurAirports, OpenStreetMap Overpass, BigDataCloud and ipwho.is; Forecast had the Open-Meteo Forecast, Seasonal, Historical and Previous Runs APIs; Radar had RainViewer, LibreWXR, Open-Meteo wind, Windy.com, NASA FIRMS, FireSmoke Canada, Esri ArcGIS, OpenStreetMap and Leaflet; App had Lucide, Fontsource, React, Vite and Capacitor. The lists wrapped cleanly in dark and light themes at 390 × 844 and 320 × 700, with no horizontal overflow. Links were checked by their `href` values; they were not opened one by one.
 - 1.15.0 change: new **Milky Way core** planner. A full-width tile on Now (and a line on the detailed card) opens a sheet with three tabs. **Tonight** shows a photo-style simulated sky facing the core with a time slider, the dark window, moon, cloud and sky-darkness checks and the next nights. **Plan** has tappable Best month, Best night and Best time tiles, a **Best view** section (compass direction plus a simulated sky for any night of the next 12 months, with Today, Best night and one-year-ahead buttons), a 12-month season chart, a scrollable list of every night in the season that jumps the Best view to that date, and darker places nearby. **Camera** gives settings and a checklist. The sky picture is generated on the device from the real position of the galaxy, the moon and twilight, with sky darkness estimated from NASA GIBS Black Marble and OpenStreetMap data; it ignores cloud. No new packages or keys.
+- 2.3.2 change: new **Current Accurate Model** at the top of the model picker: it scores every model on its past-hour temperature accuracy and switches to the best one, re-checking every 15 minutes (scores compare each model's earlier forecast with its own later values, not station readings). New **Stacked Radar** toggle on Radar: Rain/Snow (RainViewer), Precipitation (LibreWXR), Clouds, Wind, Fire and Smoke on one map with a separate opacity slider each; the Satellite button stays top left. Aviation obs and cloud ceiling is now always shown on every radar view. The APK was not installed on a phone.
 - 2.3.1 change: brought over from weather.lan: Hourly charts (temperature, rain and snow, wind) with step buttons, Back to Now and a touch readout; Aviation METAR panel on Radar; radar opacity slider; model accuracy over 24 hours and 7 days; Environment Canada wind chill; Outlook now covers 6 months with a 45-day day-by-day chart and a month-by-month table. Model accuracy still compares forecasts with the model's own later values, not recorded station readings. The APK was not installed on a phone.
 - 2.3.0 change: new Meteor showers tile and page. The Milky Way tile is now the size of the Aurora tile.
 - 2.2.8 change: on Days across and Hours across the place moves to its own line above the temperature, shown in full as City, Region (province or state for Canada, US and India; country elsewhere), in the same 16.25 sp size, with its left edge at the middle of the weather icon. The blank space above, between and below the rows is equal. Re-pick a widget's city to get the long form. The APK was not installed on a phone.

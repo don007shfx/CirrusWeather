@@ -8,6 +8,7 @@ import { hexToRgba } from '../lib/weather';
 interface ModelSheetProps {
   open: boolean;
   modelId: ModelId;
+  autoPick: ModelId;
   placeName: string;
   latitude: number;
   longitude: number;
@@ -24,7 +25,7 @@ function accuracyKey(latitude: number, longitude: number, modelId: ModelId): str
   return `${latitude.toFixed(3)},${longitude.toFixed(3)},${modelId}`;
 }
 
-export function ModelSheet({ open, modelId, placeName, latitude, longitude, onClose, onSelect }: ModelSheetProps) {
+export function ModelSheet({ open, modelId, autoPick, placeName, latitude, longitude, onClose, onSelect }: ModelSheetProps) {
   usePopup(open, onClose);
   const [accuracyByModel, setAccuracyByModel] = useState<Partial<Record<ModelId, Acc>>>({});
 
@@ -36,6 +37,7 @@ export function ModelSheet({ open, modelId, placeName, latitude, longitude, onCl
     const initial: Partial<Record<ModelId, Acc>> = {};
     const pending: ModelId[] = [];
     for (const item of MODELS) {
+      if (item.id === 'current_accurate') continue;
       const hit = accuracyCache.get(accuracyKey(latitude, longitude, item.id));
       if (hit && now - hit.at < ACCURACY_TTL) initial[item.id] = hit.value;
       else pending.push(item.id);
@@ -82,8 +84,9 @@ export function ModelSheet({ open, modelId, placeName, latitude, longitude, onCl
         <div className="model-list" role="radiogroup" aria-label="Forecast models">
           {MODELS.map((model) => {
             const selected = model.id === modelId;
-            const accuracy = accuracyByModel[model.id]?.last24;
-            const accuracy7 = accuracyByModel[model.id]?.last7;
+            const scored = model.id === 'current_accurate' ? autoPick : model.id;
+            const accuracy = accuracyByModel[scored]?.last24;
+            const accuracy7 = accuracyByModel[scored]?.last7;
             const accuracyText = typeof accuracy === 'number' ? `${accuracy}%` : '–';
             const accuracy7Text = typeof accuracy7 === 'number' ? `${accuracy7}%` : '–';
             return (
@@ -122,7 +125,10 @@ export function ModelSheet({ open, modelId, placeName, latitude, longitude, onCl
                     <i className="model-coverage">{model.coverage}</i>
                   </span>
                   <small>{model.agency}</small>
-                  <span className="model-desc">{model.description}</span>
+                  <span className="model-desc">
+                    {model.description}
+                    {model.id === 'current_accurate' && ` Using ${MODELS.find((m) => m.id === autoPick)?.name ?? 'Best match'} now.`}
+                  </span>
                 </span>
                 <span className={`radio-dot ${selected ? 'is-selected' : ''}`}>{selected && <Check size={13} strokeWidth={3} />}</span>
               </button>

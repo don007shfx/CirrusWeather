@@ -10,9 +10,9 @@ interface Props {
   units: Units;
 }
 
-/** Aviation observations toggle for the radar: nearest METAR, raw text and nearby airports. Refreshes every 10 minutes. */
+/** Aviation observations on the radar, always shown: nearest METAR, raw text and nearby airports. Refreshes every 10 minutes. */
 export function AviationPanel({ latitude, longitude, units }: Props) {
-  const [open, setOpen] = useState(false);
+  const open = true;
   const [stations, setStations] = useState<AviationStation[] | null>(null);
   const [error, setError] = useState(false);
 
@@ -45,10 +45,10 @@ export function AviationPanel({ latitude, longitude, units }: Props) {
 
   return (
     <div>
-      <button type="button" className="metar-btn" aria-pressed={open} onClick={() => setOpen(!open)}>
+      <h3 className="metar-title">
         <Plane size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-        Aviation obs &amp; cloud ceiling {open ? '· On' : '· Off'}
-      </button>
+        Aviation obs &amp; cloud ceiling
+      </h3>
       {open && (
         <div className="metar-panel" role="status">
           {error && <span>Aviation observations are unavailable right now.</span>}

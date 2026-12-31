@@ -45,6 +45,8 @@ import type { WeatherAlertsInfo } from './alerts';
 import type { CloudCeiling } from './ceiling';
 
 export interface ForecastAccuracy {
+  /** Accuracy % of the 1-day-ahead temperature forecast over the past hour (latest two hours). */
+  lastHour?: number | null;
   /** Accuracy % of the 1-day-ahead temperature forecast over the last 24 h. */
   last24: number | null;
   /** Accuracy % of the 7-day-ahead temperature forecast over the last 7 days. */
@@ -464,7 +466,7 @@ export async function fetchForecastAccuracy(
     });
     if (pastIndices.length === 0) return null;
 
-    const accuracyOf = (indices: number[], forecast: Array<number | null>): number | null => {
+    const accuracyOf = (indices: number[], forecast: Array<number | null>, minCount = 6): number | null => {
       let sum = 0;
       let count = 0;
       for (const index of indices) {
@@ -480,11 +482,12 @@ export async function fetchForecastAccuracy(
           count += 1;
         }
       }
-      if (count < 6) return null;
+      if (count < minCount) return null;
       return accuracyFromError(sum / count);
     };
 
     return {
+      lastHour: accuracyOf(pastIndices.slice(-2), previousDay1, 1),
       last24: accuracyOf(pastIndices.slice(-24), previousDay1),
       last7: accuracyOf(pastIndices.slice(-168), previousDay7),
     };

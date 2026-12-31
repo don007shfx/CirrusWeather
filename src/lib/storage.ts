@@ -10,6 +10,7 @@ export type UnitPreference = Units | 'auto';
 const KEYS = {
   place: 'cirrus.place.v1',
   model: 'cirrus.model.v1',
+  autoModel: 'cirrus.autoModel.v1',
   units: 'cirrus.units.v1',
   theme: 'cirrus.theme.v1',
   recents: 'cirrus.recents.v1',
@@ -227,4 +228,14 @@ export function loadMilkyWayGear(): MilkyWayGear {
 
 export function saveMilkyWayGear(gear: MilkyWayGear): void {
   write('cirrus.milkyway.gear.v1', gear);
+}
+
+/** The model the Current Accurate Model last picked. */
+export function loadAutoModel(): ModelId {
+  const stored = read<unknown>(KEYS.autoModel, DEFAULT_MODEL);
+  return isModelId(stored) && stored !== 'current_accurate' ? stored : DEFAULT_MODEL;
+}
+
+export function saveAutoModel(model: ModelId): void {
+  write(KEYS.autoModel, model);
 }
