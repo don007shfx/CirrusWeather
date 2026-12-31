@@ -452,15 +452,19 @@ function windyEmbedUrl(latitude: number, longitude: number, zoom: number, modelI
   return `https://embed.windy.com/embed2.html?${params.toString()}`;
 }
 
+// Remembered while the app is open, so a location change (which remounts the radar) keeps the same view.
+let rememberedLayer: Layer = 'precip';
+
 export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate, locating }: RadarViewProps) {
   const { place, timezone } = data;
 
-  const [layer, setLayer] = useState<Layer>('precip');
+  const [layer, setLayer] = useState<Layer>(rememberedLayer);
   const [stack, setStack] = useState<StackState>(() => loadStack());
   const stackRef = useRef(stack);
   stackRef.current = stack;
-  const layerRef = useRef<Layer>('precip');
+  const layerRef = useRef<Layer>(rememberedLayer);
   layerRef.current = layer;
+  rememberedLayer = layer;
   const lastSingleLayerRef = useRef<Layer>('precip');
   const [stackRadar, setStackRadar] = useState<Partial<Record<'rain' | 'precip', RadarData>>>({});
   const fireLayerRef = useRef<L.Layer | null>(null);

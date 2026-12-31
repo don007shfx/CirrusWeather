@@ -7,7 +7,7 @@ Built with **React 19 + TypeScript + Vite**, wrapped for Android with **Capacito
 - **Website:** <https://cirrusweather.360now.uk>
 - **Project page:** <https://don007shfx.github.io/CirrusWeather/>
 - **Repository:** <https://github.com/don007shfx/CirrusWeather>
-- **Android download:** [`release/Cirrus-2.3.8-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.3.8-debug.apk) (or `cirrusweather-2.3.8.apk` on the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
+- **Android download:** [`release/Cirrus-2.3.9-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.3.9-debug.apk) (or `cirrusweather-2.3.9.apk` on the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
 - **Donations:** <https://PayPal.me/DonAbraham334>
 
 ![Cirrus — Now screen](screenshots/01-now.png)
@@ -24,7 +24,7 @@ Open <https://cirrusweather.360now.uk> in a modern browser on a phone or a compu
 
 ### As an Android app
 
-1. Download the APK: [`release/Cirrus-2.3.8-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.3.8-debug.apk). On GitHub you can also open the file and press the download button.
+1. Download the APK: [`release/Cirrus-2.3.9-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.3.9-debug.apk). On GitHub you can also open the file and press the download button.
 2. Copy the APK to an Android phone (Android 8.0 or newer) and open it.
 3. Android asks you to allow installs from the browser or file manager you used. Allow it, then press **Install**.
 4. Open **Cirrus**. On first launch, allow location access to load the weather where you are. You can also search for a city.
@@ -237,6 +237,7 @@ Infrared clouds and Credits check (browser, 384 × 693, 390 × 844 and 320 × 70
 - The **Infrared clouds** button turned the layer off (no infrared tiles, attribution removed) and saved `cirrus.radar.infrared.v1 = false`; it stayed off after a reload, and pressing it again turned the layer back on. No page overflow at 390 or 320 width.
 - Settings → About showed, after two blank lines below Donations, the **Credits:** heading and four groups: Now (13 sources), Forecast (4), Radar (9) and App (5), 31 clickable links in total. In the Now group were Open-Meteo Forecast, Air Quality, Historical (ERA5), Previous Runs and Geocoding APIs, NOAA SWPC, NWS API, ECCC MSC GeoMet, metars.eu, OurAirports, OpenStreetMap Overpass, BigDataCloud and ipwho.is; Forecast had the Open-Meteo Forecast, Seasonal, Historical and Previous Runs APIs; Radar had RainViewer, LibreWXR, Open-Meteo wind, Windy.com, NASA FIRMS, FireSmoke Canada, Esri ArcGIS, OpenStreetMap and Leaflet; App had Lucide, Fontsource, React, Vite and Capacitor. The lists wrapped cleanly in dark and light themes at 390 × 844 and 320 × 700, with no horizontal overflow. Links were checked by their `href` values; they were not opened one by one.
 - 1.15.0 change: new **Milky Way core** planner. A full-width tile on Now (and a line on the detailed card) opens a sheet with three tabs. **Tonight** shows a photo-style simulated sky facing the core with a time slider, the dark window, moon, cloud and sky-darkness checks and the next nights. **Plan** has tappable Best month, Best night and Best time tiles, a **Best view** section (compass direction plus a simulated sky for any night of the next 12 months, with Today, Best night and one-year-ahead buttons), a 12-month season chart, a scrollable list of every night in the season that jumps the Best view to that date, and darker places nearby. **Camera** gives settings and a checklist. The sky picture is generated on the device from the real position of the galaxy, the moon and twilight, with sky darkness estimated from NASA GIBS Black Marble and OpenStreetMap data; it ignores cloud. No new packages or keys.
+- 2.3.9 change: tapping the location pin (or the place tag) in Stacked Radar keeps you in Stacked Radar, centred on the detected location.
 - 2.3.8 change: Stacked Radar no longer shows RainViewer's "Zoom Level Not Supported" tiles when zoomed in far; the last supported zoom is stretched instead.
 - 2.3.7 change: the Android Update button's version picker now preselects the latest version, and you tap Install to get it (tap another row to pick a different version).
 - 2.3.6 change: fixed a blank screen when opening the moon (or moon tile) while the moon is above the horizon; the small moon on the sky chart is now drawn in an HTML layer inside the chart.
