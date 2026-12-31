@@ -8,6 +8,7 @@ Built with **React 19 + TypeScript + Vite**, wrapped for Android with **Capacito
 - **Project page:** <https://don007shfx.github.io/CirrusWeather/>
 - **Repository:** <https://github.com/don007shfx/CirrusWeather>
 - **Android download:** [`release/Cirrus-2.2.1-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.2.1-debug.apk) (or `cirrusweather-2.2.1.apk` on the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
+- **Donations:** <https://PayPal.me/DonAbraham334>
 
 ![Cirrus — Now screen](screenshots/01-now.png)
 
