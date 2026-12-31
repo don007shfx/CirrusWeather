@@ -38,6 +38,7 @@ import {
 } from '../lib/weather';
 import { HourlyChart, TrendChart, type HourlyPoint, type TrendPoint } from './Charts';
 import { LongRangeOutlook } from './LongRangeOutlook';
+import { HourlyExplorer } from './HourlyExplorer';
 import { WeatherIcon } from './WeatherIcon';
 
 interface ForecastViewProps {
@@ -47,7 +48,7 @@ interface ForecastViewProps {
   accuracy: ForecastAccuracy | null;
   onOpenModel: () => void;
   timeFormat: TimeFormat;
-  /** Long-Range Outlook: 4 months week by week and a 45-day summary. */
+  /** Long-Range Outlook: 6 months week by week and month by month and a 45-day summary. */
   longRange: boolean;
   /** Pull in the device location and switch the app to it. */
   onLocate: () => void;
@@ -440,6 +441,8 @@ export function ForecastView({ data, model, units, accuracy, onOpenModel, timeFo
             )}
             <p className="chart-hint">Tap the chart or a day below to inspect it.</p>
           </section>
+
+          <HourlyExplorer data={data} units={units} timeFormat={timeFormat} />
 
           <section className="panel day-list-panel">
             <div className="panel-head">

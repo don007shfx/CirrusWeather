@@ -1,5 +1,5 @@
 /*
- * Long-range outlook: the next four months week by week, plus a 45-day
+ * Long-range outlook: the next six months week by week and month by month, plus a 45-day
  * summary. Forecast values come from the Open-Meteo Seasonal Forecast API
  * (ECMWF SEAS5 for months ahead and EC46 for the first 46 days, with ensemble
  * members). Normals compare each forecast date with the same date in the last
@@ -27,6 +27,35 @@ export interface OutlookWeek {
   precipPct: number | null;
   /** Total snowfall for the week in cm. */
   snow: number;
+}
+
+export interface OutlookMonth {
+  /** First forecast date inside the month (YYYY-MM-DD). */
+  startDate: string;
+  endDate: string;
+  days: number;
+  high: number;
+  low: number;
+  mean: number;
+  normalHigh: number;
+  normalLow: number;
+  tempAnomaly: number;
+  precip: number;
+  normalPrecip: number;
+  precipPct: number | null;
+  snow: number;
+  memberCount: number;
+  /** Share of ensemble members (0-100) leaning warmer or colder than normal. */
+  warmPct: number | null;
+  coldPct: number | null;
+}
+
+export interface OutlookDay {
+  date: string;
+  high: number;
+  low: number;
+  normalHigh: number;
+  normalLow: number;
 }
 
 export type OutlookConfidence = 'High' | 'Medium' | 'Low';
@@ -61,6 +90,9 @@ export interface LongRangeOutlook {
   placeId: string;
   fetchedAt: number;
   weeks: OutlookWeek[];
+  months: OutlookMonth[];
+  /** Day by day for the first 45 days. */
+  days: OutlookDay[];
   summary: OutlookSummary;
   normalFrom: string;
   normalTo: string;
@@ -68,8 +100,8 @@ export interface LongRangeOutlook {
 
 const SEASONAL_ENDPOINT = 'https://seasonal-api.open-meteo.com/v1/seasonal';
 const ARCHIVE_ENDPOINT = 'https://archive-api.open-meteo.com/v1/archive';
-/** 126 days = 18 weeks, about four months. */
-const OUTLOOK_DAYS = 126;
+/** 183 days, about six months. */
+const OUTLOOK_DAYS = 183;
 const SUMMARY_DAYS = 45;
 const OUTLOOK_TTL = 30 * 60 * 1000;
 const NORMAL_YEARS = 10;
@@ -250,7 +282,7 @@ function memberStats(
   return { memberCount, warmMembers, coldMembers, wetMembers, dryMembers, confidence };
 }
 
-/** Four months week by week and a 45-day summary for the forecast's place. */
+/** Six months week by week and month by month, plus a 45-day summary for the forecast's place. */
 export async function fetchLongRangeOutlook(
   data: ForecastData,
   signal?: AbortSignal,
@@ -397,10 +429,50 @@ export async function fetchLongRangeOutlook(
     wettestWeek,
   };
 
+  // Calendar months (a month needs at least 10 forecast days to be shown).
+  const months: OutlookMonth[] = [];
+  const monthKeys = Array.from(new Set(times.map((d) => d.slice(0, 7))));
+  for (const mk of monthKeys) {
+    const dates = times.filter((d) => d.startsWith(mk));
+    if (dates.length < 10) continue;
+    const fc = forecastForDates(dates, daily, indexByDate);
+    if (!fc) continue;
+    const nm = normalForDates(dates, normals) ?? { high: fc.high, low: fc.low, mean: fc.mean, precip: fc.precip };
+    const ms = memberStats(daily, dates, indexByDate, nm);
+    months.push({
+      startDate: dates[0],
+      endDate: dates[dates.length - 1],
+      days: dates.length,
+      high: fc.high,
+      low: fc.low,
+      mean: fc.mean,
+      normalHigh: nm.high,
+      normalLow: nm.low,
+      tempAnomaly: fc.mean - nm.mean,
+      precip: fc.precip,
+      normalPrecip: nm.precip,
+      precipPct: nm.precip >= 1 ? (fc.precip / nm.precip) * 100 : null,
+      snow: fc.snow,
+      memberCount: ms.memberCount,
+      warmPct: ms.memberCount >= 10 ? Math.round((ms.warmMembers / ms.memberCount) * 100) : null,
+      coldPct: ms.memberCount >= 10 ? Math.round((ms.coldMembers / ms.memberCount) * 100) : null,
+    });
+  }
+
+  const dayRows: OutlookDay[] = [];
+  for (const date of summaryDates) {
+    const fc = forecastForDates([date], daily, indexByDate);
+    if (!fc) continue;
+    const nm = normalForDates([date], normals);
+    dayRows.push({ date, high: fc.high, low: fc.low, normalHigh: nm?.high ?? fc.high, normalLow: nm?.low ?? fc.low });
+  }
+
   const outlook: LongRangeOutlook = {
     placeId: place.id,
     fetchedAt: Date.now(),
     weeks,
+    months,
+    days: dayRows,
     summary,
     normalFrom,
     normalTo,

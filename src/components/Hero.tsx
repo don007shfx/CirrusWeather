@@ -96,6 +96,14 @@ function readClock(now: Date, timeZone: string, offsetSeconds: number): ClockPar
   }
 }
 
+/** Canadian wind chill in °C: valid at 10 °C or colder with wind of 4.8 km/h or more. */
+function windChillC(t: number | null | undefined, kmh: number | null | undefined): number | null {
+  if (typeof t !== 'number' || typeof kmh !== 'number' || !Number.isFinite(t) || !Number.isFinite(kmh)) return null;
+  if (t > 10 || kmh < 4.8) return null;
+  const v = Math.pow(kmh, 0.16);
+  return 13.12 + 0.6215 * t - 11.37 * v + 0.3965 * t * v;
+}
+
 export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeFormat, simple, milkyWay, tilesSlot }: HeroProps) {
   const [now, setNow] = useState(() => new Date());
   const [goldenOpen, setGoldenOpen] = useState(false);
@@ -110,9 +118,11 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
   const clock = readClock(now, data.timezone, data.utcOffsetSeconds);
   const index = Math.min(data.currentHourIndex, data.hourly.time.length - 1);
   const temp = data.hourly.temperature_2m[index];
-  const feels = data.hourly.apparent_temperature[index];
+  const feelsApparent = data.hourly.apparent_temperature[index];
   const humidity = data.hourly.relative_humidity_2m[index];
   const windSpeed = data.hourly.wind_speed_10m[index];
+  // Environment Canada wind chill (cold, breezy air) when it applies; otherwise the model's feels-like.
+  const feels = windChillC(temp, windSpeed) ?? feelsApparent;
   const windDir = data.hourly.wind_direction_10m[index];
   const code = data.hourly.weather_code[index];
   const isDayValue = data.hourly.is_day[index];

@@ -16,7 +16,8 @@ interface ModelSheetProps {
 }
 
 /** 24 h accuracy per model, cached for each place for ten minutes. */
-const accuracyCache = new Map<string, { value: number | null; at: number }>();
+type Acc = { last24: number | null; last7: number | null };
+const accuracyCache = new Map<string, { value: Acc; at: number }>();
 const ACCURACY_TTL = 10 * 60 * 1000;
 
 function accuracyKey(latitude: number, longitude: number, modelId: ModelId): string {
@@ -25,14 +26,14 @@ function accuracyKey(latitude: number, longitude: number, modelId: ModelId): str
 
 export function ModelSheet({ open, modelId, placeName, latitude, longitude, onClose, onSelect }: ModelSheetProps) {
   usePopup(open, onClose);
-  const [accuracyByModel, setAccuracyByModel] = useState<Partial<Record<ModelId, number | null>>>({});
+  const [accuracyByModel, setAccuracyByModel] = useState<Partial<Record<ModelId, Acc>>>({});
 
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
     let cancelled = false;
     const now = Date.now();
-    const initial: Partial<Record<ModelId, number | null>> = {};
+    const initial: Partial<Record<ModelId, Acc>> = {};
     const pending: ModelId[] = [];
     for (const item of MODELS) {
       const hit = accuracyCache.get(accuracyKey(latitude, longitude, item.id));
@@ -43,7 +44,7 @@ export function ModelSheet({ open, modelId, placeName, latitude, longitude, onCl
     pending.forEach((id) => {
       fetchForecastAccuracy(latitude, longitude, id, controller.signal).then((result) => {
         if (cancelled) return;
-        const value = result?.last24 ?? null;
+        const value: Acc = { last24: result?.last24 ?? null, last7: result?.last7 ?? null };
         accuracyCache.set(accuracyKey(latitude, longitude, id), { value, at: Date.now() });
         setAccuracyByModel((prev) => ({ ...prev, [id]: value }));
       });
@@ -81,8 +82,10 @@ export function ModelSheet({ open, modelId, placeName, latitude, longitude, onCl
         <div className="model-list" role="radiogroup" aria-label="Forecast models">
           {MODELS.map((model) => {
             const selected = model.id === modelId;
-            const accuracy = accuracyByModel[model.id];
+            const accuracy = accuracyByModel[model.id]?.last24;
+            const accuracy7 = accuracyByModel[model.id]?.last7;
             const accuracyText = typeof accuracy === 'number' ? `${accuracy}%` : '–';
+            const accuracy7Text = typeof accuracy7 === 'number' ? `${accuracy7}%` : '–';
             return (
               <button
                 key={model.id}
@@ -105,9 +108,12 @@ export function ModelSheet({ open, modelId, placeName, latitude, longitude, onCl
                   <span
                     className="model-option-accuracy"
                     style={{ color: accuracyColor(accuracy) }}
-                    aria-label={`${model.name} accuracy over last 24 hours: ${accuracyText}`}
+                    aria-label={`${model.name} accuracy over last 24 hours: ${accuracyText}, over last 7 days: ${accuracy7Text}`}
                   >
                     {accuracyText}
+                    <small style={{ display: 'block', color: accuracyColor(accuracy7), fontSize: 10, fontWeight: 600 }}>
+                      7d {accuracy7Text}
+                    </small>
                   </span>
                 </span>
                 <span className="model-option-text">

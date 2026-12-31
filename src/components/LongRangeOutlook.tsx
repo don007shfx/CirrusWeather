@@ -5,7 +5,9 @@ import {
   fetchLongRangeOutlook,
   type LongRangeOutlook as LongRangeData,
   type OutlookSummary,
+  type OutlookMonth,
   type OutlookWeek,
+  type OutlookDay,
 } from '../lib/longRange';
 import {
   convertPrecip,
@@ -306,13 +308,13 @@ export function LongRangeOutlook({ data, units }: LongRangeOutlookProps) {
         <div className="outlook-loading" aria-live="polite">
           <span className="spinner large" aria-hidden="true" />
           <span>Loading the long-range outlook…</span>
-          <small>Four months of weekly data and a 45-day summary</small>
+          <small>Six months of weekly and monthly data and a 45-day summary</small>
         </div>
       </section>
     );
   }
 
-  const { summary, weeks } = outlook;
+  const { summary, weeks, months, days } = outlook;
   const tone = toneOf(summary.tempAnomaly);
   const paragraphs = summaryParagraphs(summary, units);
 
@@ -386,12 +388,24 @@ export function LongRangeOutlook({ data, units }: LongRangeOutlookProps) {
         </p>
       </section>
 
+      {days.length > 1 && (
+        <section className="panel outlook-weeks-panel">
+          <div className="panel-head">
+            <div>
+              <h2>Next 45 days, day by day</h2>
+              <p>Daily high and low against the 10-year normal band</p>
+            </div>
+          </div>
+          <DailyOutlookChart days={days} units={units} />
+        </section>
+      )}
+
       <section className="panel outlook-weeks-panel">
         <div className="panel-head">
           <div>
             <h2>Week by week</h2>
             <p>
-              Next 4 months · {weeks.length} weeks against normal
+              Next 6 months · {weeks.length} weeks against normal
             </p>
           </div>
           <div className="chart-legend">
@@ -454,6 +468,128 @@ export function LongRangeOutlook({ data, units }: LongRangeOutlookProps) {
           </span>
         </p>
       </section>
+
+      {months.length > 0 && (
+        <section className="panel outlook-weeks-panel">
+          <div className="panel-head">
+            <div>
+              <h2>Month by month</h2>
+              <p>The next {months.length} months against the 10-year normal</p>
+            </div>
+          </div>
+          <ul className="outlook-week-list">
+            {months.map((m) => (
+              <MonthRow key={m.startDate} month={m} units={units} />
+            ))}
+          </ul>
+          <p className="outlook-note">
+            <Info size={13} />
+            <span>
+              Beyond about 45 days the forecast shows only a leaning, never a specific day. Trust the
+              difference between months more than the exact numbers. The percentages are the share of the
+              50 forecast runs that land warmer or colder than normal.
+            </span>
+          </p>
+        </section>
+      )}
     </div>
+  );
+}
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+function MonthRow({ month, units }: { month: OutlookMonth; units: Units }) {
+  const tone = toneOf(month.tempAnomaly);
+  const name = MONTH_NAMES[Number(month.startDate.slice(5, 7)) - 1] ?? '';
+  const partial = month.days < 27;
+  return (
+    <li className="outlook-week">
+      <div className="ow-head">
+        <span className="ow-date">
+          <strong>{name}</strong>
+          {partial && <small>{dateRange(month.startDate, month.endDate)}</small>}
+        </span>
+        <span className={`ow-chip tone-${tone}`}>
+          {deltaDeg(month.tempAnomaly, units)}
+          <small>vs normal</small>
+        </span>
+      </div>
+      <div className="ow-meta">
+        <span>
+          High <b>{tempText(month.high, units)}°</b>
+        </span>
+        <span>
+          Low <b>{tempText(month.low, units)}°</b>
+        </span>
+        <span>
+          <Droplets size={11} />
+          {precipAmount(month.precip, units)}
+          {month.precipPct !== null ? ` · ${Math.round(month.precipPct)}% of normal` : ''}
+        </span>
+        {month.snow >= 0.1 && (
+          <span>
+            <Snowflake size={11} />
+            {snowAmount(month.snow, units)}
+          </span>
+        )}
+      </div>
+      {month.coldPct !== null && month.warmPct !== null && (
+        <div className="ow-meta">
+          <span>
+            Colder than normal <b>{month.coldPct}%</b>
+          </span>
+          <span>
+            Warmer than normal <b>{month.warmPct}%</b>
+          </span>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** Daily high and low lines with the normal band behind them. */
+function DailyOutlookChart({ days, units }: { days: OutlookDay[]; units: Units }) {
+  const W = 360;
+  const H = 190;
+  const L = 34;
+  const R = 10;
+  const T = 12;
+  const B = 24;
+  const n = days.length;
+  const conv = (c: number) => (units === 'imperial' ? (c * 9) / 5 + 32 : c);
+  const vals = days.flatMap((d) => [d.high, d.low, d.normalHigh, d.normalLow]).map(conv);
+  const lo = Math.min(...vals) - 1;
+  const hi = Math.max(...vals) + 1;
+  const x = (i: number) => L + (i * (W - L - R)) / Math.max(n - 1, 1);
+  const y = (v: number) => T + ((hi - conv(v)) / (hi - lo || 1)) * (H - T - B);
+  const path = (get: (d: OutlookDay) => number) => days.map((d, i) => `${i ? 'L' : 'M'} ${x(i).toFixed(1)} ${y(get(d)).toFixed(1)}`).join(' ');
+  const band =
+    days.map((d, i) => `${i ? 'L' : 'M'} ${x(i).toFixed(1)} ${y(d.normalHigh).toFixed(1)}`).join(' ') +
+    [...days].reverse().map((d, i) => ` L ${x(n - 1 - i).toFixed(1)} ${y(d.normalLow).toFixed(1)}`).join('') +
+    ' Z';
+  const grid = [0, 0.5, 1].map((f) => lo + (hi - lo) * f);
+  const ticks = [0, Math.floor((n - 1) / 3), Math.floor(((n - 1) * 2) / 3), n - 1];
+  return (
+    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Daily high and low for the next 45 days">
+      {grid.map((g, i) => {
+        const gy = T + ((hi - g) / (hi - lo || 1)) * (H - T - B);
+        return (
+          <g key={i}>
+            <line x1={L} x2={W - R} y1={gy} y2={gy} stroke="rgba(255,255,255,0.075)" />
+            <text x={L - 6} y={gy + 3.2} textAnchor="end" className="chart-axis-text">
+              {Math.round(g)}°
+            </text>
+          </g>
+        );
+      })}
+      <path d={band} fill="rgba(160,190,230,0.16)" />
+      <path d={path((d) => d.high)} fill="none" stroke="#ffc56e" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d={path((d) => d.low)} fill="none" stroke="#82c8f5" strokeWidth="2.2" strokeLinejoin="round" />
+      {ticks.map((i) => (
+        <text key={i} x={x(i)} y={H - 7} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} className="chart-axis-text">
+          {formatShortDate(days[i].date)}
+        </text>
+      ))}
+    </svg>
   );
 }

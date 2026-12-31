@@ -6673,3 +6673,22 @@ button.stat-card:focus-visible {
 .mt-tip .mw-list { margin-top: 0; }
 .mt-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; }
 @media (prefers-reduced-motion: reduce) { .mt-stage .mt-over { display: none; } }
+
+/* 2.3.1 hourly charts */
+.hx-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 4px; border-radius: 18px; background: rgba(var(--ink-rgb), 0.045); border: 1px solid var(--line); margin-bottom: 8px; }
+.hx-tabs button { padding: 8px 4px; border-radius: 14px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.hx-tabs button.is-active { background: linear-gradient(180deg, rgba(255,197,110,0.22), rgba(255,197,110,0.08)); border-color: rgba(255,197,110,0.32); color: var(--text); }
+.hx-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.hx-now { padding: 7px 14px; border-radius: 14px; border: 1px solid rgba(255,197,110,0.32); background: rgba(255,197,110,0.12); color: var(--text); font-size: 12px; font-weight: 650; }
+.hx-now:disabled { opacity: 0.4; }
+.hx-chart { cursor: crosshair; }
+.hx-legend { margin-top: 6px; }
+.opacity-row { display: flex; align-items: center; gap: 10px; padding: 6px 4px 0; font-size: 11.5px; color: var(--muted); }
+.opacity-row input[type=range] { flex: 1; accent-color: #ffc56e; }
+.metar-panel { margin-top: 10px; padding: 12px; border-radius: 16px; background: rgba(var(--ink-rgb), 0.04); border: 1px solid rgba(var(--ink-rgb), 0.06); font-size: 12.5px; }
+.metar-panel h4 { margin: 0 0 6px; font-size: 13px; }
+.metar-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 12px; margin: 8px 0; }
+.metar-grid small { display: block; color: var(--dim); font-size: 10.5px; }
+.metar-raw { font-family: ui-monospace, Menlo, monospace; font-size: 11px; word-break: break-word; padding: 8px; border-radius: 10px; background: rgba(0,0,0,0.25); }
+.metar-near { margin-top: 8px; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+.metar-btn { margin-top: 8px; padding: 8px 12px; border-radius: 14px; border: 1px solid rgba(255,197,110,0.32); background: rgba(255,197,110,0.12); color: var(--text); font-size: 12.5px; font-weight: 650; }

@@ -30,6 +30,7 @@ import {
   saveWindMode,
   type WindMode,
 } from '../lib/storage';
+import { AviationPanel } from './AviationPanel';
 import { clamp, formatClockTime, type TimeFormat } from '../lib/weather';
 
 interface RadarViewProps {
@@ -417,6 +418,10 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
   const [playMinutes, setPlayMinutes] = useState(0);
   const playSecondsRef = useRef(0);
   const applyOpacityRef = useRef<(seconds: number) => void>(() => {});
+  // Radar and cloud opacity, 20 to 100 percent of the normal strength.
+  const [opacityPct, setOpacityPct] = useState(100);
+  const opacityScaleRef = useRef(1);
+  const cloudLayerRef = useRef<L.TileLayer | null>(null);
   // The loop starts by itself and keeps going until the user stops it.
   const [playing, setPlaying] = useState(true);
 
@@ -764,14 +769,16 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
     if (!map || !mapReady || layer !== 'precip' || !infrared || !clouds || clouds.frames.length === 0) return;
     const latest = clouds.frames.reduce((a, b) => (b.time > a.time ? b : a));
     const cloudLayer = L.tileLayer(infraredTileUrl(clouds, latest), {
-      opacity: INFRARED_OPACITY,
+      opacity: INFRARED_OPACITY * opacityScaleRef.current,
       zIndex: 3,
       maxNativeZoom: INFRARED_MAX_NATIVE_ZOOM,
       maxZoom: SATELLITE_MAX_ZOOM,
       className: 'infrared-tiles',
       attribution: `Infrared clouds &copy; ${RADAR_SOURCES[clouds.source].label}`,
     }).addTo(map);
+    cloudLayerRef.current = cloudLayer;
     return () => {
+      cloudLayerRef.current = null;
       map.removeLayer(cloudLayer);
     };
   }, [mapReady, layer, infrared, clouds]);
@@ -893,8 +900,8 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
         nextLayer = null;
         nextIndex = -1;
       }
-      baseLayer?.setOpacity((1 - blend) * RADAR_OPACITY);
-      if (nextLayer) nextLayer.setOpacity(blend * RADAR_OPACITY);
+      baseLayer?.setOpacity((1 - blend) * RADAR_OPACITY * opacityScaleRef.current);
+      if (nextLayer) nextLayer.setOpacity(blend * RADAR_OPACITY * opacityScaleRef.current);
     };
 
     applyOpacityRef.current = apply;
@@ -1486,6 +1493,26 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
             <i className="legend-bar precip" />
             <span>Heavy</span>
           </div>
+          <label className="opacity-row">
+            <span>Opacity</span>
+            <input
+              type="range"
+              min={20}
+              max={100}
+              step={5}
+              value={opacityPct}
+              aria-label="Radar and cloud opacity"
+              onChange={(event) => {
+                const pct = Number(event.target.value);
+                setOpacityPct(pct);
+                opacityScaleRef.current = pct / 100;
+                applyOpacityRef.current(playSecondsRef.current);
+                cloudLayerRef.current?.setOpacity(INFRARED_OPACITY * opacityScaleRef.current);
+              }}
+            />
+            <span>{opacityPct}%</span>
+          </label>
+          <AviationPanel latitude={place.latitude} longitude={place.longitude} units={units} />
           <p className="radar-hint">
             Radar tiles from {RADAR_SOURCES[radarSource].label}. The radar moves minute by minute and fades between the
             10-minute frames. Press Weather radar again for the {RADAR_SOURCES[otherRadarSource].label} radar. The last
