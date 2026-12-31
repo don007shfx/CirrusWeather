@@ -260,17 +260,24 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
             float tSp = cols ? tempSp * 1.5f : tempSp;
             float cSp = cols ? 21f : 14f;
             float iconSp = Math.max(22f, tempSp * 0.85f);
-            String place = WeatherRepo.placeName(context, id);
+            String fullPlace = WeatherRepo.placeName(context, id);
+            String place = fullPlace.contains(",") ? fullPlace.substring(0, fullPlace.indexOf(',')) : fullPlace;
             float room = w - 20f - iconSp * 1.25f - 6f - widthDp(context, temp, tSp, true) - 10f
                 - (cols ? 94f : 70f) - 16f;
-            float placeW = Math.min(widthDp(context, place, 13f, true), Math.max(40f, room * 0.4f));
+            float placeW = cols ? 0f : Math.min(widthDp(context, place, 13f, true), Math.max(40f, room * 0.4f));
             float condRoom = room - placeW;
             v.setTextViewText(R.id.w_cond, fit(context, cond, cSp, false, condRoom));
             v.setTextViewText(R.id.w_hilo, fit(context, hilo, tempSp > 32f ? 13f : 11f, false, condRoom));
-            // 2.2.7: on Days/Hours across the city is 25% bigger and wraps to two lines (conditions unchanged).
-            float pSp = cols ? 16.25f : 13f;
-            v.setTextViewText(R.id.w_place, cols ? wrap(context, place, pSp, placeW, 2) : fit(context, place, 13f, true, placeW));
-            v.setTextViewTextSize(R.id.w_place, TypedValue.COMPLEX_UNIT_SP, pSp);
+            if (cols) {
+                // 2.2.8: full "City, Region" on its own line above the temperature; its left edge is at the icon's middle.
+                float half = iconSp * 1.25f / 2f;
+                v.setTextViewText(R.id.w_place, fit(context, fullPlace, 16.25f, true, w - 20f - half));
+                v.setTextViewTextSize(R.id.w_place, TypedValue.COMPLEX_UNIT_SP, 16.25f);
+                v.setViewPadding(R.id.w_place, Math.round(half * context.getResources().getDisplayMetrics().density), 0, 0, 0);
+            } else {
+                v.setTextViewText(R.id.w_place, fit(context, place, 13f, true, placeW));
+                v.setTextViewTextSize(R.id.w_place, TypedValue.COMPLEX_UNIT_SP, 13f);
+            }
             v.setOnClickPendingIntent(R.id.w_place, pickPlace(context, id));
         }
         if (forecast && kind != 0) {

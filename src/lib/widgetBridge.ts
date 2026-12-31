@@ -11,11 +11,17 @@ const CirrusWidget = registerPlugin<CirrusWidgetPlugin>('CirrusWidget');
 export function syncWidget(place: Place | null, units: Units): void {
   if (!place || !Capacitor.isNativePlatform()) return;
   CirrusWidget.setPlace({
-    name: place.name,
+    name: fullName(place),
     latitude: place.latitude,
     longitude: place.longitude,
     units,
   }).catch(() => {
     // The widget is optional; ignore bridge errors.
   });
+}
+
+function fullName(p: Place): string {
+  const code = (p.countryCode ?? '').toUpperCase();
+  const region = ['CA', 'US', 'IN'].includes(code) && p.admin1 ? p.admin1 : p.country || p.admin1 || '';
+  return region && region !== p.name ? `${p.name}, ${region}` : p.name;
 }
