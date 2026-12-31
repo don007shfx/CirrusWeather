@@ -13,7 +13,7 @@ interface SettingsViewProps {
   onClose: () => void;
 }
 
-export const APP_VERSION = '2.3.4';
+export const APP_VERSION = '2.3.5';
 export const APP_RELEASE_DATE = 'December 30, 2026';
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
@@ -241,15 +241,27 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
   const [pickerOpen, setPickerOpen] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
   const androidApp = isAndroidApp();
+  const refreshReleases = () =>
+    fetchAppReleases()
+      .then((list) => {
+        setReleases(list);
+        setCheckFailed(false);
+        return list;
+      })
+      .catch((err: unknown) => {
+        setCheckFailed(true);
+        setUpdateNote(err instanceof Error ? err.message : 'Could not check for an update.');
+        return null;
+      });
   useEffect(() => {
     if (!androidApp) return;
-    let alive = true;
-    fetchAppReleases()
-      .then((list) => alive && setReleases(list))
-      .catch(() => alive && setCheckFailed(true));
-    return () => {
-      alive = false;
+    refreshReleases();
+    const onShow = () => {
+      if (document.visibilityState === 'visible') refreshReleases();
     };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [androidApp]);
   const latest = releases && releases[0] ? releases[0].version : null;
   const upToDate = latest !== null && compareVersions(latest, APP_VERSION) <= 0;
@@ -330,18 +342,14 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
                 className={`about-update${upToDate ? ' is-updated' : ''}`}
                 disabled={updating || (latest === null && !checkFailed)}
                 onClick={() => {
-                  if (releases) {
-                    setPickerOpen(true);
-                    return;
-                  }
-                  setUpdateNote('Checking…');
-                  fetchAppReleases()
-                    .then((list) => {
-                      setReleases(list);
-                      setCheckFailed(false);
+                  if (releases) setPickerOpen(true);
+                  else setUpdateNote('Checking…');
+                  refreshReleases().then((list) => {
+                    if (list) {
                       setUpdateNote('');
-                    })
-                    .catch((err: unknown) => setUpdateNote(err instanceof Error ? err.message : 'Could not check for an update.'));
+                      setPickerOpen(true);
+                    }
+                  });
                 }}
               >
                 {updateLabel}

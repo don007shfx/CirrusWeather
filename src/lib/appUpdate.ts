@@ -43,7 +43,7 @@ const RELEASE_LIST = 'https://api.github.com/repos/don007shfx/CirrusWeather/rele
 
 /** Every GitHub release that has an APK, newest first. */
 export async function fetchAppReleases(): Promise<AppRelease[]> {
-  const response = await fetch(RELEASE_LIST, {
+  const response = await fetch(`${RELEASE_LIST}&_=${Date.now()}`, {
     cache: 'no-store',
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'CirrusWeather' },
   });
