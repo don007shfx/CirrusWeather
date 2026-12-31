@@ -97,7 +97,8 @@ public class WeatherRowsService extends RemoteViewsService {
             JSONArray wmax = daily.optJSONArray("wind_speed_10m_max");
             SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
             SimpleDateFormat out = new SimpleDateFormat("EEE d", Locale.getDefault());
-            for (int i = 0; i < time.length(); i++) {
+            int days = Math.min(14, time.length());
+            for (int i = 0; i < days; i++) {
                 if (hi.isNull(i) || lo.isNull(i)) continue;
                 Row r = new Row();
                 r.label = i == 0 ? "Today" : out.format(in.parse(time.getString(i)));

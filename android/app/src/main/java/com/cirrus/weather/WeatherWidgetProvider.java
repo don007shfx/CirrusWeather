@@ -13,7 +13,7 @@ import android.util.TypedValue;
 import android.widget.RemoteViews;
 import org.json.JSONObject;
 
-/** Resizable home-screen widget: 1x1 temperature, 1x4 summary, 2x4 scrollable forecast. */
+/** Resizable home-screen widget: 1x1 temperature, 1x4 summary, 2x4 scrollable hourly or 14-day forecast. */
 public class WeatherWidgetProvider extends AppWidgetProvider {
     static final String ACTION_TOGGLE = "com.cirrus.weather.WIDGET_TOGGLE";
     static final String ACTION_SHIFT = "com.cirrus.weather.WIDGET_SHIFT";
@@ -96,6 +96,28 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         for (int id : ids) render(context, mgr, id);
     }
 
+    private static int cellCount(int spanDp) {
+        return Math.max(1, Math.round((spanDp + 30f) / 70f));
+    }
+
+    /** One launcher cell, in dp, from a widget span. A 1x1 tile is one cell. */
+    private static float cellDp(int spanDp) {
+        return spanDp / (float) cellCount(spanDp);
+    }
+
+    /**
+     * Temperature text size of the 1x1 tile. A 1x1 uses its own span.
+     * A wider or taller widget uses that same cell, so the number does not grow or shrink.
+     */
+    static float oneByOneTempSp(int widthDp, int heightDp) {
+        int across = cellCount(widthDp);
+        int down = cellCount(heightDp);
+        float cell = across == 1 && down == 1
+            ? Math.min(widthDp, heightDp)
+            : (across >= down ? cellDp(widthDp) : cellDp(heightDp));
+        return Math.max(20f, Math.min(46f, cell * 0.5f));
+    }
+
     private static PendingIntent openApp(Context context) {
         Intent open = new Intent(context, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -159,14 +181,16 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         v.setInt(R.id.widget_root, "setBackgroundResource", day ? R.drawable.widget_bg_day : R.drawable.widget_bg_night);
         v.setTextViewText(R.id.w_temp, temp);
         v.setTextViewText(R.id.w_hilo, hilo);
-        if (layout == R.layout.widget_compact) {
-            float size = Math.max(20f, Math.min(46f, Math.min(w, h) * 0.5f));
-            v.setTextViewTextSize(R.id.w_temp, TypedValue.COMPLEX_UNIT_SP, size);
-            v.setTextViewTextSize(R.id.w_hilo, TypedValue.COMPLEX_UNIT_SP, size > 32f ? 13f : 11f);
-        } else {
+        float tempSp = oneByOneTempSp(w, h);
+        v.setTextViewTextSize(R.id.w_temp, TypedValue.COMPLEX_UNIT_SP, tempSp);
+        v.setTextViewTextSize(R.id.w_hilo, TypedValue.COMPLEX_UNIT_SP, tempSp > 32f ? 13f : 11f);
+        if (layout != R.layout.widget_compact) {
             v.setTextViewText(R.id.w_icon, icon);
             v.setTextViewText(R.id.w_cond, cond);
             v.setTextViewText(R.id.w_place, WeatherRepo.placeName(context));
+            v.setTextViewTextSize(R.id.w_cond, TypedValue.COMPLEX_UNIT_SP, 14f);
+            v.setTextViewTextSize(R.id.w_place, TypedValue.COMPLEX_UNIT_SP, 12f);
+            v.setTextViewTextSize(R.id.w_icon, TypedValue.COMPLEX_UNIT_SP, Math.max(22f, tempSp * 0.85f));
             if (layout == R.layout.widget_wide) {
                 v.setTextViewText(R.id.w_wind, wind);
                 v.setTextViewText(R.id.w_rain, rain);
@@ -191,7 +215,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         } else if (forecast) {
             v.setOnClickPendingIntent(R.id.w_header, open);
             String mode = WeatherRepo.mode(context, id);
-            v.setTextViewText(R.id.w_toggle, "daily".equals(mode) ? "7 days" : "Hourly");
+            v.setTextViewText(R.id.w_toggle, "daily".equals(mode) ? "14 days" : "Hourly");
             Intent toggle = new Intent(context, WeatherWidgetProvider.class)
                 .setAction(ACTION_TOGGLE)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)

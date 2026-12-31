@@ -57,7 +57,7 @@ final class WeatherRepo {
             + "&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m"
             + "&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,wind_speed_10m,is_day"
             + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max"
-            + "&forecast_days=8&timezone=auto"
+            + "&forecast_days=14&timezone=auto"
             + (imperial ? "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch" : "");
         HttpURLConnection conn = null;
         try {

@@ -31,7 +31,7 @@ final class WeatherColumns {
     /** Number of columns of data available. */
     static int total(JSONObject json, boolean days) {
         try {
-            if (days) return Math.min(8, json.getJSONObject("daily").getJSONArray("time").length());
+            if (days) return Math.min(14, json.getJSONObject("daily").getJSONArray("time").length());
             return 48;
         } catch (Exception e) {
             return 0;
@@ -73,7 +73,7 @@ final class WeatherColumns {
         JSONArray wmax = d.optJSONArray("wind_speed_10m_max");
         SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         SimpleDateFormat out = new SimpleDateFormat("EEE", Locale.getDefault());
-        int total = Math.min(8, time.length());
+        int total = Math.min(14, time.length());
         for (int i = 0; i < n; i += 1) {
             int k = offset + i;
             if (k >= total || hi.isNull(k) || lo.isNull(k)) {

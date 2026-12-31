@@ -7,7 +7,7 @@
     <string name="widget_list_name">Cirrus · Scroll list</string>
     <string name="widget_days_name">Cirrus · Days across</string>
     <string name="widget_hours_name">Cirrus · Hours across</string>
-    <string name="widget_days_description">Current temperature, high and low. Resize to 2x4 for the days of the week, left to right, with wind and rain.</string>
-    <string name="widget_hours_description">Current temperature, high and low. Resize to 2x4 for the hours, left to right, with wind and rain.</string>
-    <string name="widget_description">Current temperature, high and low. Resize for the hourly or daily forecast.</string>
+    <string name="widget_days_description">Current temperature, high and low. Resize up to 2x4 for the days, left to right, with wind and rain. 2x4 is the largest size.</string>
+    <string name="widget_hours_description">Current temperature, high and low. Resize up to 2x4 for the hours, left to right, with wind and rain. 2x4 is the largest size.</string>
+    <string name="widget_description">Current temperature, high and low. Resize for the hourly or 14-day forecast.</string>
 </resources>

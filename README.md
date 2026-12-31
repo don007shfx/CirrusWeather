@@ -7,7 +7,7 @@ Built with **React 19 + TypeScript + Vite**, wrapped for Android with **Capacito
 - **Website:** <https://cirrusweather.360now.uk>
 - **Project page:** <https://don007shfx.github.io/CirrusWeather/>
 - **Repository:** <https://github.com/don007shfx/CirrusWeather>
-- **Android download:** [`release/Cirrus-2.2.1-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.2.1-debug.apk) (or `cirrusweather-2.2.1.apk` on the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
+- **Android download:** [`release/Cirrus-2.2.2-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.2.2-debug.apk) (or `cirrusweather-2.2.2.apk` on the [Releases page](https://github.com/don007shfx/CirrusWeather/releases))
 - **Donations:** <https://PayPal.me/DonAbraham334>
 
 ![Cirrus — Now screen](screenshots/01-now.png)
@@ -24,7 +24,7 @@ Open <https://cirrusweather.360now.uk> in a modern browser on a phone or a compu
 
 ### As an Android app
 
-1. Download the APK: [`release/Cirrus-2.2.1-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.2.1-debug.apk). On GitHub you can also open the file and press the download button.
+1. Download the APK: [`release/Cirrus-2.2.2-debug.apk`](https://github.com/don007shfx/CirrusWeather/raw/main/release/Cirrus-2.2.2-debug.apk). On GitHub you can also open the file and press the download button.
 2. Copy the APK to an Android phone (Android 8.0 or newer) and open it.
 3. Android asks you to allow installs from the browser or file manager you used. Allow it, then press **Install**.
 4. Open **Cirrus**. On first launch, allow location access to load the weather where you are. You can also search for a city.
@@ -32,7 +32,7 @@ Open <https://cirrusweather.360now.uk> in a modern browser on a phone or a compu
 
 - Package: `com.cirrus.weather`
 - App name: Cirrus
-- Version: 2.2.1 (versionCode 41)
+- Version: 2.2.2 (versionCode 42)
 - Min Android: 8.0 (API 26); built against API 37
 - Permissions: Internet, fine location, coarse location (foreground only — no background location), and permission to install an update APK
 
@@ -237,6 +237,7 @@ Infrared clouds and Credits check (browser, 384 × 693, 390 × 844 and 320 × 70
 - The **Infrared clouds** button turned the layer off (no infrared tiles, attribution removed) and saved `cirrus.radar.infrared.v1 = false`; it stayed off after a reload, and pressing it again turned the layer back on. No page overflow at 390 or 320 width.
 - Settings → About showed, after two blank lines below Donations, the **Credits:** heading and four groups: Now (13 sources), Forecast (4), Radar (9) and App (5), 31 clickable links in total. In the Now group were Open-Meteo Forecast, Air Quality, Historical (ERA5), Previous Runs and Geocoding APIs, NOAA SWPC, NWS API, ECCC MSC GeoMet, metars.eu, OurAirports, OpenStreetMap Overpass, BigDataCloud and ipwho.is; Forecast had the Open-Meteo Forecast, Seasonal, Historical and Previous Runs APIs; Radar had RainViewer, LibreWXR, Open-Meteo wind, Windy.com, NASA FIRMS, FireSmoke Canada, Esri ArcGIS, OpenStreetMap and Leaflet; App had Lucide, Fontsource, React, Vite and Capacitor. The lists wrapped cleanly in dark and light themes at 390 × 844 and 320 × 700, with no horizontal overflow. Links were checked by their `href` values; they were not opened one by one.
 - 1.15.0 change: new **Milky Way core** planner. A full-width tile on Now (and a line on the detailed card) opens a sheet with three tabs. **Tonight** shows a photo-style simulated sky facing the core with a time slider, the dark window, moon, cloud and sky-darkness checks and the next nights. **Plan** has tappable Best month, Best night and Best time tiles, a **Best view** section (compass direction plus a simulated sky for any night of the next 12 months, with Today, Best night and one-year-ahead buttons), a 12-month season chart, a scrollable list of every night in the season that jumps the Best view to that date, and darker places nearby. **Camera** gives settings and a checklist. The sky picture is generated on the device from the real position of the galaxy, the moon and twilight, with sky darkness estimated from NASA GIBS Black Marble and OpenStreetMap data; it ignores cloud. No new packages or keys.
+- 2.2.2 change: the Days across and Hours across widgets keep the 1x1 temperature and the conditions text at that same size when resized, up to a maximum of 2x4. The ‹ and › buttons are larger, and the blank space above the forecast, between the temperature and the forecast, and below the forecast is split evenly. The scroll-list widget is now Hourly or 14 days, and its temperature, conditions and place stay the 1x1 size at every widget size. The APK was not installed on a phone.
 - 2.2.1 change: the Android app's Settings → About tile has an **Update** button at the top right, on the same row as About. It is not on the website. It checks the latest GitHub release. If this install is current, it says so. If a newer APK is published, it downloads that file and opens Android's install screen. You tap Install once. The first time, allow this app to install apps. The update installs over the old one and keeps settings, because every build is signed with the same key. This version itself still has to be installed by hand. Checked in a desktop browser on the website (the button is absent there). The APK was not installed on a phone.
 - 2.2.0 change: everything from 2.1.1, plus: the Moon and Golden hour tiles always show in Conditions (simple and detailed Now views); the Milky Way picture is built from a real ESO/S. Brunier photograph (CC BY 4.0); the Plan tab shows the sky first with a location box beside a smaller Best place button; the Milky Way tile has the sky photo arching across its background; the Aurora forecast page has an example aurora photo and a slider from the past week to the 27-day outlook, with camera tips for full frame, APS-C, Micro Four Thirds and phone; the Aurora tile has an aurora photo fading in from the left. The Android build includes the Days across and Hours across widgets.
 - 2.1.1 change: the Galactic core page names the best place in the world for the Milky Way (Atacama Desert, Chile, June to August) above Darkness window, and tapping it shows that place at its best night. A fourth tile beside Band shows the current location, with a pin to return to your location and a magnifier to search for another city without leaving the page. The Now page has two new tiles, Moon (with the current moon picture) and Golden hour, that open their pages. The Golden Hour page now lists golden hour and astronomical, nautical and civil twilight with times for today and the next six days, each with a clear or cloudy comment.
