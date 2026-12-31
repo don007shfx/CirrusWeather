@@ -19,13 +19,12 @@ public class CirrusWidgetPlugin extends Plugin {
             return;
         }
         final Context ctx = getContext().getApplicationContext();
-        String name = PlaceNames.label(call.getString("name", ""), call.getString("admin1", ""), call.getString("countryCode", ""));
+        String name = call.getString("name", "");
         String units = "imperial".equals(call.getString("units")) ? "imperial" : "metric";
         android.content.SharedPreferences p = WeatherRepo.prefs(ctx);
         boolean same = String.valueOf(lat).equals(p.getString("lat", null))
             && String.valueOf(lon).equals(p.getString("lon", null))
             && units.equals(p.getString("units", null))
-            && name.equals(p.getString("name", null))
             && System.currentTimeMillis() - p.getLong("fetched", 0) < 15 * 60 * 1000L;
         WeatherRepo.savePlace(ctx, name, lat, lon, units);
         if (!same) new Thread(() -> WeatherWidgetProvider.refreshAll(ctx)).start();

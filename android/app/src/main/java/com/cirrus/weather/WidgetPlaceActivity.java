@@ -35,7 +35,6 @@ public class WidgetPlaceActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<double[]> coords = new ArrayList<>();
     private final List<String> names = new ArrayList<>();
-    private final List<String> shorts = new ArrayList<>();
     private ArrayAdapter<String> adapter;
     private TextView status;
     private Runnable pending;
@@ -139,13 +138,12 @@ public class WidgetPlaceActivity extends Activity {
     private void lookUp(String q) {
         final int mine = ++seq;
         if (q.length() < 2) {
-            names.clear(); shorts.clear(); coords.clear(); adapter.notifyDataSetChanged(); status.setText("");
+            names.clear(); coords.clear(); adapter.notifyDataSetChanged(); status.setText("");
             return;
         }
         status.setText("Searching…");
         new Thread(() -> {
             List<String> n = new ArrayList<>();
-            List<String> sh = new ArrayList<>();
             List<double[]> c = new ArrayList<>();
             String err = null;
             try {
@@ -162,7 +160,6 @@ public class WidgetPlaceActivity extends Activity {
                         if (!a1.isEmpty() && !a1.equals(o.optString("name"))) label.append(", ").append(a1);
                         if (!co.isEmpty()) label.append(", ").append(co);
                         n.add(label.toString());
-                        sh.add(PlaceNames.label(o.optString("name"), a1, o.optString("country_code", "")));
                         c.add(new double[] {o.getDouble("latitude"), o.getDouble("longitude")});
                     }
                 }
@@ -173,7 +170,6 @@ public class WidgetPlaceActivity extends Activity {
             ui.post(() -> {
                 if (mine != seq) return;
                 names.clear(); names.addAll(n);
-                shorts.clear(); shorts.addAll(sh);
                 coords.clear(); coords.addAll(c);
                 adapter.notifyDataSetChanged();
                 status.setText(msg != null ? msg : n.isEmpty() ? "No places found" : "");
@@ -184,7 +180,7 @@ public class WidgetPlaceActivity extends Activity {
     private void choose(int position) {
         if (position < 0 || position >= coords.size()) return;
         String full = names.get(position);
-        String shortName = position < shorts.size() ? shorts.get(position) : full;
+        String shortName = full.contains(",") ? full.substring(0, full.indexOf(',')) : full;
         double[] ll = coords.get(position);
         WeatherRepo.saveWidgetPlace(this, widgetId, shortName, ll[0], ll[1]);
         WeatherRepo.setOffset(this, widgetId, 0);
