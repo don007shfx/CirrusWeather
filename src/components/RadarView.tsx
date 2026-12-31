@@ -88,7 +88,8 @@ function createRadarAnimator(map: L.Map, radar: RadarData, zBase: number, getSca
     L.tileLayer(radarTileUrl(radar, list[index]), {
       opacity: 0,
       zIndex: z,
-      maxNativeZoom: 8,
+      // RainViewer draws a "Zoom Level Not Supported" tile above zoom 7; stretch zoom 7 tiles instead.
+      maxNativeZoom: radar.source === 'rainviewer' ? 7 : 8,
       maxZoom: SATELLITE_MAX_ZOOM,
       className: 'radar-tiles',
       attribution: `Radar &copy; ${RADAR_SOURCES[radar.source].label}`,
