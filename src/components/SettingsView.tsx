@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { ArrowLeft, X } from 'lucide-react';
+import { isAndroidApp, runAppUpdate } from '../lib/appUpdate';
 import { usePopup } from '../lib/usePopup';
 import type { ThemePreference, UnitPreference } from '../lib/storage';
 
@@ -12,8 +13,8 @@ interface SettingsViewProps {
   onClose: () => void;
 }
 
-export const APP_VERSION = '2.2.0';
-export const APP_RELEASE_DATE = 'December 29, 2026';
+export const APP_VERSION = '2.2.1';
+export const APP_RELEASE_DATE = 'December 30, 2026';
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
   { value: 'light', label: 'Light' },
@@ -234,6 +235,9 @@ const CREDITS: Array<{ section: string; sources: CreditSource[] }> = [
 export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClose }: SettingsViewProps) {
   usePopup(true, onClose, 'input, select, textarea, a');
   const [visitors, setVisitors] = useState<number | null>(null);
+  const [updateNote, setUpdateNote] = useState('');
+  const [updating, setUpdating] = useState(false);
+  const androidApp = isAndroidApp();
   useEffect(() => {
     if (Capacitor.isNativePlatform()) return;
     let alive = true;
@@ -304,7 +308,28 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
           <div className="about-head">
             <h2>About</h2>
             {visitors !== null && <span className="about-visitors">Visitors: {visitors.toLocaleString()}</span>}
+            {androidApp && (
+              <button
+                type="button"
+                className="about-update"
+                disabled={updating}
+                onClick={() => {
+                  setUpdating(true);
+                  setUpdateNote('Checking…');
+                  runAppUpdate(APP_VERSION)
+                    .then((note) => setUpdateNote(note))
+                    .catch((err: unknown) => {
+                      const message = err instanceof Error ? err.message : '';
+                      setUpdateNote(message || 'Could not check for an update.');
+                    })
+                    .finally(() => setUpdating(false));
+                }}
+              >
+                Update
+              </button>
+            )}
           </div>
+          {androidApp && updateNote && <p className="about-update-note">{updateNote}</p>}
           <h3 className="about-title">Cirrus Weather</h3>
           <dl className="about-list">
             <div className="about-row">

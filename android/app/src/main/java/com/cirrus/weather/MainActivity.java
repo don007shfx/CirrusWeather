@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(CirrusWidgetPlugin.class);
+        registerPlugin(CirrusUpdatePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Debug builds allow Chrome DevTools inspection; release builds stay locked.
