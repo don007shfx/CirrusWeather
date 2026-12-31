@@ -12,7 +12,7 @@ interface SettingsViewProps {
   onClose: () => void;
 }
 
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '2.2.0';
 export const APP_RELEASE_DATE = 'December 29, 2026';
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
@@ -71,6 +71,16 @@ const CREDITS: Array<{ section: string; sources: CreditSource[] }> = [
         name: 'NASA GIBS / Black Marble',
         href: 'https://earthdata.nasa.gov/gibs',
         note: 'night-time lights used to estimate sky darkness for the Milky Way core planner.',
+      },
+      {
+        name: 'ESO / S. Brunier, Milky Way panorama (CC BY 4.0)',
+        href: 'https://commons.wikimedia.org/wiki/File:ESO_-_Milky_Way.jpg',
+        note: 'the real photograph of the Milky Way used in the Galactic core views.',
+      },
+      {
+        name: 'Aurora photos, U.S. National Park Service (Glacier) and U.S. Air Force (Eielson), public domain',
+        href: 'https://commons.wikimedia.org/wiki/Category:Aurora_borealis',
+        note: 'example aurora pictures on the Aurora forecast page and tile.',
       },
       {
         name: '© OpenStreetMap contributors',

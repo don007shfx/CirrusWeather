@@ -46,7 +46,7 @@ import type { HistoryKey } from '../lib/history';
 import { ConditionHistorySheet } from './ConditionHistorySheet';
 import { Hero } from './Hero';
 import { MilkyWaySheet } from './MilkyWaySheet';
-import { milkyWaySummary } from '../lib/milkyWaySummary';
+import { milkyWaySummary, mwReopen } from '../lib/milkyWaySummary';
 import { loadGlow } from '../lib/lightPollution';
 import { WeatherIcon } from './WeatherIcon';
 
@@ -56,6 +56,9 @@ interface NowViewProps {
   units: Units;
   extras: Extras;
   onOpenModel: () => void;
+  onSearch?: () => void;
+  onLocate?: () => void;
+  locating?: boolean;
   refreshing: boolean;
   timeFormat: TimeFormat;
   onToggleTimeFormat: () => void;
@@ -307,6 +310,9 @@ export function NowView({
   units,
   extras,
   onOpenModel,
+  onSearch,
+  onLocate,
+  locating,
   refreshing,
   timeFormat,
   onToggleTimeFormat,
@@ -315,7 +321,8 @@ export function NowView({
   // First visible hour relative to the current hour (0 = Today).
   const [hourOffset, setHourOffset] = useState(0);
   const [historyStat, setHistoryStat] = useState<StatItem | null>(null);
-  const [mwOpen, setMwOpen] = useState(false);
+  const [mwOpen, setMwOpen] = useState(() => mwReopen.v);
+  const [tilesSlot, setTilesSlot] = useState<HTMLElement | null>(null);
   // Sky darkness is read from cache; load it quietly so the tile and the sheet agree.
   const [glowTick, setGlowTick] = useState(0);
   useEffect(() => {
@@ -570,6 +577,7 @@ export function NowView({
       icon: Sparkles,
       label: 'Aurora forecast',
       historyKey: 'aurora',
+      cardClass: 'stat-card--aurora',
       value: aurora ? `Kp ${aurora.forecastKp.toFixed(1)}` : '–',
       sub: aurora ? `${aurora.activity} · ${aurora.chance}` : 'Unavailable',
       tint: '#b49cff',
@@ -608,6 +616,7 @@ export function NowView({
         onToggleTimeFormat={onToggleTimeFormat}
         simple={simple}
         milkyWay={mw.window ? { line: mw.window, onOpen: () => setMwOpen(true) } : null}
+        tilesSlot={tilesSlot}
       />
 
       <section className="panel hourly-panel">
@@ -745,9 +754,10 @@ export function NowView({
             if (stat.label !== 'Estimated snow pack') return [card];
             return [
               card,
+              <div key="hero-tiles-slot" className="hero-tiles-slot" ref={setTilesSlot} />,
               <button
                 type="button"
-                className="stat-card stat-card--tap stat-card--wide mw-tile"
+                className="stat-card stat-card--tap stat-card--wide mw-tile mw-tile--photo"
                 key="milky-way-core"
                 onClick={() => setMwOpen(true)}
                 aria-haspopup="dialog"
@@ -760,25 +770,27 @@ export function NowView({
                 <span className="stat-label">Milky Way core</span>
                 <strong className="stat-value">{mw.value}</strong>
                 <span className="stat-sub">{mw.sub}</span>
-                <svg className="mw-tile-art" viewBox="0 0 90 60" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="mwTileBand" x1="0" y1="1" x2="1" y2="0">
-                      <stop offset="0%" stopColor="#ffc98a" stopOpacity="0.9" />
-                      <stop offset="55%" stopColor="#e9a3b6" stopOpacity="0.6" />
-                      <stop offset="100%" stopColor="#9aa8f0" stopOpacity="0.2" />
-                    </linearGradient>
-                  </defs>
-                  <path d="M16 52 C 26 30, 40 14, 70 6" fill="none" stroke="url(#mwTileBand)" strokeWidth="13" strokeLinecap="round" />
-                  <circle cx="20" cy="46" r="7" fill="#ffd9a0" opacity="0.55" />
-                  <path d="M0 54 L10 51 L22 54 L34 50 L48 54 L62 51 L76 54 L90 52 L90 60 L0 60 Z" fill="rgba(4,6,13,0.85)" />
-                </svg>
               </button>,
             ];
           })}
         </div>
       </section>
 
-      <MilkyWaySheet open={mwOpen} data={data} timeFormat={timeFormat} units={units} onClose={() => setMwOpen(false)} />
+      <MilkyWaySheet
+        open={mwOpen}
+        data={data}
+        timeFormat={timeFormat}
+        units={units}
+        onClose={() => {
+          // The place search sits on top of this page: its back press must not close the page too.
+          if (document.querySelector('.search-overlay')) return;
+          mwReopen.v = false;
+          setMwOpen(false);
+        }}
+        onSearch={() => { mwReopen.v = true; onSearch?.(); }}
+        onLocate={() => { mwReopen.v = true; onLocate?.(); }}
+        locating={locating}
+      />
 
       <ConditionHistorySheet
         keyId={historyStat?.historyKey ?? null}

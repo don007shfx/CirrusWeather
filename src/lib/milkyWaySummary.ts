@@ -91,3 +91,6 @@ export function directionRange(n: Night, ctx: PlaceCtx): string {
   const b = directionWord(coreAltAz(n.end, ctx.lat, ctx.lon).azimuth);
   return a === b ? a : `${a} to ${b}`;
 }
+
+/** Set while the Galactic core page changes the place, so it opens again once the new forecast loads. */
+export const mwReopen = { v: false };

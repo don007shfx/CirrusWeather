@@ -1,7 +1,8 @@
 // Photo-style night sky renderer for the Milky Way planner.
-// The galaxy is a procedural texture in galactic coordinates (bulge, disc, Great Rift dust lanes,
-// star clouds and a few glowing nebulae). Each screen pixel is turned back into a direction in the
-// sky, so the band always has the right shape and tilt for the place and time. No images, no network.
+// The galaxy is a real photograph of the Milky Way (ESO/S. Brunier, CC BY 4.0) in galactic coordinates,
+// with a drawn fallback (bulge, disc, Great Rift dust lanes, star clouds) if the photo cannot load. Each screen pixel is turned back into a direction in the
+// sky, so the band always has the right shape and tilt for the place and time. 
+import galaxyPhotoUrl from '../assets/milkyway/galaxy-photo.webp';
 import { equatorialAltAz, galacticAltAz, sunAltitude } from './milkyWay';
 
 const RAD = Math.PI / 180;
@@ -99,6 +100,47 @@ const TW = 2160; // 1/6 degree per texel in longitude
 const TH = 540; // 1/6 degree per texel in latitude, -45 to +45
 const TB = 45;
 let texture: Float32Array | null = null;
+let texW = TW;
+let texH = TH;
+
+// The real Milky Way: ESO/S. Brunier all-sky panorama (CC BY 4.0), cut to +/-45 degrees of galactic latitude,
+// 10 texels per degree, stored in the same order as the texture (longitude -180..180 left to right, latitude -45..45 top to bottom).
+let photoPromise: Promise<void> | null = null;
+export const PHOTO_GAIN = 2.6;
+export function loadGalaxyPhoto(): Promise<void> {
+  if (photoPromise) return photoPromise;
+  photoPromise = new Promise<void>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        if (!g) throw new Error('no canvas');
+        g.drawImage(img, 0, 0);
+        const px = g.getImageData(0, 0, c.width, c.height).data;
+        const lut = new Float32Array(256);
+        for (let i = 0; i < 256; i += 1) lut[i] = (i / 255) ** 2.2 * PHOTO_GAIN;
+        const out = new Float32Array(c.width * c.height * 3);
+        for (let i = 0, n = c.width * c.height; i < n; i += 1) {
+          out[i * 3] = lut[px[i * 4]];
+          out[i * 3 + 1] = lut[px[i * 4 + 1]];
+          out[i * 3 + 2] = lut[px[i * 4 + 2]];
+        }
+        texture = out;
+        texW = c.width;
+        texH = c.height;
+      } catch {
+        /* keep the drawn galaxy */
+      }
+      resolve();
+    };
+    img.onerror = () => resolve();
+    img.src = galaxyPhotoUrl;
+  });
+  return photoPromise;
+}
 
 function buildTexture(): Float32Array {
   const tex = new Float32Array(TW * TH * 3);
@@ -222,21 +264,21 @@ function sampleTexture(tex: Float32Array, l: number, b: number, out: V3) {
     out[0] = out[1] = out[2] = 0;
     return;
   }
-  const fx = ((l + 180) / 360) * TW - 0.5;
-  const fy = ((b + TB) / (2 * TB)) * TH - 0.5;
+  const fx = ((l + 180) / 360) * texW - 0.5;
+  const fy = ((b + TB) / (2 * TB)) * texH - 0.5;
   const x0 = Math.floor(fx);
   const y0 = Math.floor(fy);
   const tx = fx - x0;
   const ty = fy - y0;
-  const xa = ((x0 % TW) + TW) % TW;
-  const xb = (xa + 1) % TW;
+  const xa = ((x0 % texW) + texW) % texW;
+  const xb = (xa + 1) % texW;
   const ya = Math.max(0, y0);
-  const yb = Math.min(TH - 1, y0 + 1);
+  const yb = Math.min(texH - 1, y0 + 1);
   for (let c = 0; c < 3; c += 1) {
-    const a = tex[(ya * TW + xa) * 3 + c];
-    const bq = tex[(ya * TW + xb) * 3 + c];
-    const cq = tex[(yb * TW + xa) * 3 + c];
-    const dq = tex[(yb * TW + xb) * 3 + c];
+    const a = tex[(ya * texW + xa) * 3 + c];
+    const bq = tex[(ya * texW + xb) * 3 + c];
+    const cq = tex[(yb * texW + xa) * 3 + c];
+    const dq = tex[(yb * texW + xb) * 3 + c];
     out[c] = a + (bq - a) * tx + (cq - a) * ty + (a - bq - cq + dq) * tx * ty;
   }
 }
@@ -491,7 +533,7 @@ export function renderSkyPixels(p: SkyParams, w: number, h: number): Uint8Clampe
       const alt = Math.asin(Math.max(-1, Math.min(1, hz))) / RAD;
       if (alt < 0) continue;
       const az = (Math.atan2(hy, hx) / RAD + 360) % 360;
-      splat(alt, az, s.pv, s.sigma, s.c, s.pv > 0.8);
+      splat(alt, az, s.pv * 0.55, s.sigma, s.c, s.pv > 0.8);
     }
     for (const s of BRIGHT) {
       const q = equatorialAltAz(s.ra, s.dec, p.epoch, p.lat, p.lon);

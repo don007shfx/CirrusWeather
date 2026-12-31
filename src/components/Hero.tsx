@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronRight, Moon, MoonStar, Telescope, Sunrise, Sunset } from 'lucide-react';
 import type { ForecastData, Units } from '../lib/api';
 import type { LastYear, RecordTemps } from '../lib/extras';
@@ -26,7 +27,7 @@ import {
   type GoldenDay,
   type TimeFormat,
 } from '../lib/weather';
-import { GoldenHourSheet, type GoldenScheduleDay } from './GoldenHourSheet';
+import { buildTwDay, GoldenHourSheet, type GoldenScheduleDay, type TwDay } from './GoldenHourSheet';
 import { MoonPhase } from './Moon';
 import { MoonSheet } from './MoonSheet';
 import { SkySheet, type SkyScheduleDay } from './SkySheet';
@@ -42,6 +43,8 @@ interface HeroProps {
   /** Simple view: no moon, last-year or golden-hour details; temp, high/low and update time sit under the date. */
   simple: boolean;
   milkyWay?: { line: string; onOpen: () => void } | null;
+  /** Where the Moon and Golden hour tiles are drawn (inside the Conditions grid). */
+  tilesSlot?: HTMLElement | null;
 }
 
 interface ClockParts {
@@ -93,7 +96,7 @@ function readClock(now: Date, timeZone: string, offsetSeconds: number): ClockPar
   }
 }
 
-export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeFormat, simple, milkyWay }: HeroProps) {
+export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeFormat, simple, milkyWay, tilesSlot }: HeroProps) {
   const [now, setNow] = useState(() => new Date());
   const [goldenOpen, setGoldenOpen] = useState(false);
   const [skyOpen, setSkyOpen] = useState(false);
@@ -186,6 +189,32 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
     if (!golden) continue;
     goldenSchedule.push({ ...golden, offset, label: offset === 0 ? 'Today' : weekdayShort(date) });
   }
+
+  // Work out the golden hour and twilight page once the app has settled, and again for a new place.
+  const [twDays, setTwDays] = useState<TwDay[] | null>(null);
+  const twKey = `${data.place.latitude},${data.place.longitude},${data.daily.time[0]},${dayIndex}`;
+  useEffect(() => {
+    setTwDays(null);
+    let dead = false;
+    let timer = 0;
+    const list = goldenSchedule;
+    const out: TwDay[] = [];
+    const step = () => {
+      if (dead) return;
+      if (out.length >= list.length) {
+        setTwDays(out);
+        return;
+      }
+      out.push(buildTwDay(list[out.length], data));
+      timer = window.setTimeout(step, 40);
+    };
+    timer = window.setTimeout(step, 600);
+    return () => {
+      dead = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [twKey]);
 
   const localNowIso = `${clock.date}T${clock.hh}:${clock.mm}`;
   let nextGolden: NextGolden | null = null;
@@ -452,6 +481,49 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
         )}
       </button>
 
+      {tilesSlot && createPortal(
+        <>
+          <button
+            type="button"
+            className="hero-tile hero-tile-moon"
+            onClick={() => setMoonOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={`${moon.name}, ${moon.percentLit}% lit. Open moon phases`}
+          >
+            <span className="hero-tile-art">
+              <MoonPhase
+                size={44}
+                illumination={moon.illumination}
+                waxing={moon.waxing}
+                view={{ epoch: now.getTime() / 1000, latitude: data.place.latitude, longitude: data.place.longitude }}
+              />
+            </span>
+            <span className="hero-tile-text">
+              <span className="hero-tile-label">Moon</span>
+              <strong>{moon.name}</strong>
+              <span>{moon.percentLit}% lit</span>
+            </span>
+            <ChevronRight size={14} className="hero-tile-chev" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="hero-tile hero-tile-golden"
+            onClick={() => setGoldenOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={nextGolden ? `Golden hour ${nextGolden.descriptor.toLowerCase()}, ${goldenRange}. Open golden hour and twilight` : 'Golden hour unavailable. Open golden hour and twilight'}
+          >
+            <span className="hero-tile-art hero-tile-sun" aria-hidden="true"><Sunset size={30} /></span>
+            <span className="hero-tile-text">
+              <span className="hero-tile-label">Golden hour</span>
+              <strong>{goldenRange}</strong>
+              <span>{nextGolden ? nextGolden.descriptor : 'Unavailable'}</span>
+            </span>
+            <ChevronRight size={14} className="hero-tile-chev" aria-hidden="true" />
+          </button>
+        </>,
+        tilesSlot,
+      )}
+
       {!simple && milkyWay && (
         <button type="button" className="hero-sun hero-mw" onClick={milkyWay.onOpen} aria-haspopup="dialog" aria-label={`Milky Way core ${milkyWay.line}. Open planner`}>
           <span className="hero-sun-row">
@@ -468,6 +540,8 @@ export function Hero({ data, units, lastYear, records, timeFormat, onToggleTimeF
       <GoldenHourSheet
         open={goldenOpen}
         schedule={goldenSchedule}
+        days={twDays}
+        data={data}
         timeFormat={timeFormat}
         placeName={data.place.name}
         onClose={() => setGoldenOpen(false)}

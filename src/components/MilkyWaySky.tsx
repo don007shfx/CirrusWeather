@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { directionWord, type Gear, fieldOfView } from '../lib/milkyWay';
-import { drawSky, makeProjector, type SkyGlow, type SkyMoon } from '../lib/skyRender';
+import { drawSky, loadGalaxyPhoto, makeProjector, type SkyGlow, type SkyMoon } from '../lib/skyRender';
 
 const W = 340;
 const H = 300;
@@ -33,8 +33,13 @@ export function MilkyWaySky({ epoch, lat, lon, facing, coreAlt, coreAz, glow, mo
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return undefined;
-    const id = requestAnimationFrame(() => drawSky(canvas, { epoch, lat, lon, facing, pitch, glow, moon }, W, H, Math.min(3, Math.max(2, window.devicePixelRatio || 2))));
-    return () => cancelAnimationFrame(id);
+    let dead = false;
+    let id = 0;
+    loadGalaxyPhoto().then(() => {
+      if (dead) return;
+      id = requestAnimationFrame(() => drawSky(canvas, { epoch, lat, lon, facing, pitch, glow, moon }, W, H, Math.min(3, Math.max(2, window.devicePixelRatio || 2))));
+    });
+    return () => { dead = true; cancelAnimationFrame(id); };
   }, [epoch, lat, lon, facing, pitch, glow, moon]);
 
   const core = proj.toXY(coreAz, coreAlt);

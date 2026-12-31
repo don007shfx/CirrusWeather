@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, Minus, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, LocateFixed, MapPin, Minus, Search, TriangleAlert, X } from 'lucide-react';
 import type { ForecastData, Units } from '../lib/api';
 import {
   SENSORS, bandTilt, bandWord, cameraSettings, clock, coreAltAz, directionWord,
@@ -25,7 +25,21 @@ interface Props {
   timeFormat: TimeFormat;
   units: Units;
   onClose: () => void;
+  /** Open the place search without leaving this page. */
+  onSearch?: () => void;
+  /** Go back to the phone's own location. */
+  onLocate?: () => void;
+  locating?: boolean;
 }
+
+/** The world's best place for the Milky Way core: dry, high, dark, and the core passes almost overhead. */
+const BEST_SPOT = {
+  name: 'Atacama Desert, Chile',
+  lat: -24.63,
+  lon: -70.4,
+  tz: 'America/Santiago',
+  fallbackOffset: -4 * 3600,
+};
 
 type Mode = 'tonight' | 'plan' | 'camera';
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -44,9 +58,12 @@ function dayLabel(date: string, today: string): string {
   return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH_NAMES[d.getUTCMonth()].slice(0, 3)}`;
 }
 
-export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props) {
+export function MilkyWaySheet({ open, data, timeFormat, units, onClose, onSearch, onLocate, locating }: Props) {
   usePopup(open, onClose, '.mw-stage, .mw-slider, .mw-photos, .mw-gear, .mw-chart, .mw-dates-scroll');
-  const ctx = useMemo(() => placeCtx(data), [data]);
+  const baseCtx = useMemo(() => placeCtx(data), [data]);
+  const [spot, setSpot] = useState(false);
+  const ctx = useMemo(() => (spot ? { lat: BEST_SPOT.lat, lon: BEST_SPOT.lon, tz: BEST_SPOT.tz, fallbackOffset: BEST_SPOT.fallbackOffset } : baseCtx), [spot, baseCtx]);
+  const placeName = spot ? BEST_SPOT.name : data.place.name;
   const [mode, setMode] = useState<Mode>('tonight');
   const [gear, setGear] = useState<Gear>(() => loadMilkyWayGear());
   const today = useMemo(() => (open ? tonightDate(data) : ''), [open, data]);
@@ -60,6 +77,7 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
   const photoRef = useRef<HTMLDivElement>(null);
 
   const placeKey = `${ctx.lat.toFixed(3)},${ctx.lon.toFixed(3)}`;
+  const basePlaceKey = `${baseCtx.lat.toFixed(3)},${baseCtx.lon.toFixed(3)}`;
   const vis = useMemo(() => (open ? visibilityOfPlace(ctx, data.localDate) : 'never'), [open, ctx, data.localDate]);
   const twilight = vis === 'twilight';
 
@@ -69,8 +87,9 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
       setDate(today);
       setMode('tonight');
       setPlanSel(null);
+      setSpot(false);
     }
-  }, [open, today, placeKey]);
+  }, [open, today, basePlaceKey]);
 
   const night: Night = useMemo(() => (open && date ? nightFor(date, ctx, twilight) : nightFor(data.localDate, ctx, false)), [open, date, ctx, twilight, data.localDate]);
 
@@ -93,7 +112,7 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
   }, [open, placeKey, vis, retry, ctx.lat, ctx.lon]);
 
   const band = glow.score !== null ? glowBand(glow.score) : null;
-  const cloud = useMemo(() => cloudForNight(data, night), [data, night]);
+  const cloud = useMemo(() => (spot ? null : cloudForNight(data, night)), [data, night, spot]);
   const rating = useMemo(() => rateNight(night, cloud, band), [night, cloud, band]);
 
   // Slider starts at the best time.
@@ -107,7 +126,7 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
   const now = t ?? night.best ?? sliderStart;
 
   const nights = useMemo(() => {
-    if (!open || !today) return [];
+    if (!open || !today || spot) return [];
     const last = data.hourly.time[data.hourly.time.length - 1]?.slice(0, 10) ?? today;
     const out: Array<{ n: Night; cloud: number | null; r: ReturnType<typeof rateNight> }> = [];
     for (let i = 0; i < 16; i += 1) {
@@ -118,7 +137,7 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
       out.push({ n, cloud: c, r: rateNight(n, c, band) });
     }
     return out;
-  }, [open, today, data, ctx, twilight, band]);
+  }, [open, today, data, ctx, twilight, band, spot]);
 
   const plan = useMemo(() => (open && mode === 'plan' && vis !== 'never' ? yearPlan(ctx, data.localDate, vis) : null), [open, mode, ctx, data.localDate, vis]);
 
@@ -176,10 +195,11 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
     return { t, pos, moon: { altitude: m.altitude, azimuth: m.azimuth, lit: planNight.moonLit }, rate: rateNight(planNight, null, band) };
   }, [planNight, ctx, band]);
 
-  const viewRef = useRef<HTMLHeadingElement>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
+  const toViewTop = () => document.querySelector('.mw-sheet')?.scrollTo({ top: 0, behavior: 'smooth' });
   const focusPlan = (date: string | null) => {
     setPlanSel(date);
-    window.setTimeout(() => viewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+    window.setTimeout(() => toViewTop(), 30);
   };
   const bestMonthNight = useMemo(() => {
     if (!plan || plan.bestMonth < 0) return null;
@@ -217,6 +237,40 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
   const Mark = ({ kind }: { kind: 'ok' | 'warn' | 'bad' | 'none' }) =>
     kind === 'ok' ? <Check size={14} aria-label="Good" /> : kind === 'warn' ? <TriangleAlert size={14} aria-label="Caution" /> : kind === 'bad' ? <X size={14} aria-label="Poor" /> : <Minus size={14} aria-label="Unknown" />;
 
+  const spotButton = (
+    <button
+      type="button"
+      className="mw-spot"
+      onClick={() => { if (spot) { setSpot(false); setPlanSel(null); } else { setSpot(true); setPlanSel(null); } window.setTimeout(() => toViewTop(), 30); }}
+      aria-label={spot ? `Back to ${data.place.name}` : `Best place in the world for the Milky Way: ${BEST_SPOT.name}, June to August. Show it`}
+    >
+      <span>
+        <em>{spot ? 'Best place shown' : 'Best place in the world'}</em>
+        <strong>{spot ? `Back to ${data.place.name}` : BEST_SPOT.name}</strong>
+        {!spot && <small>June to August</small>}
+      </span>
+      <ChevronRight size={16} aria-hidden="true" />
+    </button>
+  );
+
+  const spotRow = (
+    <div className="mw-spotrow">
+      {spotButton}
+      <div className="mw-locbox">
+        <span><MapPin size={11} aria-hidden="true" /> Location</span>
+        <button type="button" className="mw-loc-name" onClick={onSearch} aria-label={`Location ${data.place.name}. Search for another place`}>{data.place.name}</button>
+        <div className="mw-loc-btns">
+          <button type="button" onClick={onLocate} disabled={locating} aria-label="Use my current location">
+            {locating ? <span className="spinner small" /> : <LocateFixed size={16} />}
+          </button>
+          <button type="button" onClick={onSearch} aria-label="Search for a city">
+            <Search size={16} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   return createPortal(
     <div className="overlay model-overlay history-overlay moon-overlay mw-overlay" role="dialog" aria-modal="true" aria-label="Milky Way core planner">
       <div className="overlay-backdrop" onClick={onClose} />
@@ -237,7 +291,7 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
 
         <div className="hist-range moon-mode" role="tablist" aria-label="Milky Way view">
           {(['tonight', 'plan', 'camera'] as const).map((m) => (
-            <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'is-active' : ''} onClick={() => setMode(m)}>
+            <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'is-active' : ''} onClick={() => { if (m !== 'plan') setSpot(false); setMode(m); }}>
               {m === 'tonight' ? 'Tonight' : m === 'plan' ? 'Plan' : 'Camera'}
             </button>
           ))}
@@ -248,7 +302,7 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
             <>
               {never ? (
                 <p className="mw-note">
-                  The galactic core, the bright centre of our galaxy, never climbs high enough to see from {data.place.name}. It peaks at about {Math.max(0, Math.round(maxCoreAltitude(ctx.lat)))}° above the horizon. It is a good one to shoot when you travel south: the Camera tab still shows how.
+                  The galactic core, the bright centre of our galaxy, never climbs high enough to see from {placeName}. It peaks at about {Math.max(0, Math.round(maxCoreAltitude(ctx.lat)))}° above the horizon. It is a good one to shoot when you travel south: the Camera tab still shows how.
                 </p>
               ) : (
                 <>
@@ -286,10 +340,22 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
                     </div>
                     <p className="mw-time"><strong>{fmt(now)}</strong> · core {coreUp ? `${Math.round(stage.pos.altitude)}° up` : 'below the horizon'}</p>
                   </div>
-                  <div className="hist-stats moon-stats">
+                  <div className="hist-stats moon-stats mw-stats4">
                     <div className="hist-stat"><span>Direction</span><strong>{directionWord(stage.pos.azimuth)} · {Math.round(stage.pos.azimuth)}°</strong></div>
                     <div className="hist-stat"><span>Height</span><strong>{coreUp ? `${Math.round(stage.pos.altitude)}° up` : 'Below horizon'}</strong></div>
                     <div className="hist-stat"><span>Band</span><strong>{night.best !== null ? bandWord(bandTilt(now, ctx.lat, ctx.lon)) : '–'}</strong></div>
+                    <div className="hist-stat mw-loc">
+                      <span>Location</span>
+                      <button type="button" className="mw-loc-name" onClick={onSearch} aria-label={`Location ${data.place.name}. Search for another place`}>{data.place.name}</button>
+                      <div className="mw-loc-btns">
+                        <button type="button" onClick={onLocate} disabled={locating} aria-label="Use my current location">
+                          {locating ? <span className="spinner small" /> : <LocateFixed size={16} />}
+                        </button>
+                        <button type="button" onClick={onSearch} aria-label="Search for a city">
+                          <Search size={16} />
+                        </button>
+                      </div>
+                    </div>
                   </div>
                   <p className="mw-note">
                     Face {directionWord(stage.facing)}. One fist at arm's length is about 10°, so the core is about {Math.max(0, Math.round(stage.pos.altitude / 10))} fist{Math.round(stage.pos.altitude / 10) === 1 ? '' : 's'} up. Bearings are true north, not magnetic.{southern ? ' From the southern hemisphere the core is much higher and the view is turned over.' : ''}
@@ -307,7 +373,7 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
                     <li><Mark kind={band === null ? 'none' : band === 'City sky' ? 'bad' : band === 'Bright' ? 'warn' : 'ok'} /><span>Estimated sky darkness here</span><strong>{band ?? (glow.status === 'loading' ? 'Loading…' : 'Unavailable')}{glow.status === 'error' && <button type="button" className="mw-link" onClick={() => setRetry((n) => n + 1)}> Try again</button>}</strong></li>
                   </ul>
 
-                  <h3 className="mw-h">Next nights</h3>
+                  {nights.length > 0 && <h3 className="mw-h">Next nights</h3>}
                   <ul className="mw-nights">
                     {nights.map(({ n, cloud: c, r }) => (
                       <li key={n.date}>
@@ -330,43 +396,39 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
           {mode === 'plan' && (
             <>
               {never || !plan ? (
-                <p className="mw-note">Not visible from {data.place.name}: the core stays too low at this latitude. Plan a trip somewhere further {southern ? 'north' : 'south'}, then use the Camera tab for settings.</p>
+                <>
+                  <p className="mw-note">Not visible from {placeName}: the core stays too low at this latitude. Plan a trip somewhere further {southern ? 'north' : 'south'}, then use the Camera tab for settings.</p>
+                  {spotRow}
+                </>
               ) : (
                 <>
-                  <div className="mw-best">
-                    <button type="button" disabled={!bestMonthNight} onClick={() => focusPlan(bestMonthNight?.date ?? null)} aria-label="Show the best view for the best month"><span>Best month</span><strong>{plan.bestMonth >= 0 ? MONTH_NAMES[plan.bestMonth] : '–'}</strong><small>Most moon-free core hours</small></button>
-                    <button type="button" disabled={!best} onClick={() => focusPlan(best?.date ?? null)} aria-label="Show the best view for the best night"><span>Best night</span><strong>{best ? dayMonthLabel(best.date) : '–'}</strong><small>{best ? `${formatDuration(best.freeMin)} moon-free` : ''}</small></button>
-                    <button type="button" disabled={!best} onClick={() => focusPlan(best?.date ?? null)} aria-label="Show the best view at the best time"><span>Best time</span><strong>{best ? fmt(best.best) : '–'}</strong><small>{best ? `Core ${Math.round(best.bestAlt)}° up, ${directionWord(best.bestAz)}` : ''}</small></button>
-                  </div>
                   {planNight && planView && (
                     <>
-                      <h3 className="mw-h" ref={viewRef}>Best view</h3>
-                      <div className="mw-face">
-                        <svg viewBox="0 0 64 64" className="mw-dial" aria-hidden="true">
-                          <circle cx="32" cy="32" r="29" fill="rgba(255,255,255,0.04)" stroke="var(--mw-line)" strokeWidth="1.5" />
-                          <text x="32" y="12" textAnchor="middle" className="mw-dial-n">N</text>
-                          <g transform={`rotate(${planView.pos.azimuth} 32 32)`}>
-                            <path d="M32 15 L38 36 L32 32 L26 36 Z" fill="var(--accent)" />
-                          </g>
-                        </svg>
-                        <div>
-                          <span>Face</span>
-                          <strong>{directionWord(planView.pos.azimuth)} · {Math.round(planView.pos.azimuth)}°</strong>
-                          <small>{planNight.start === null ? 'No dark window with the core up' : `Core ${Math.round(planNight.bestAlt)}° up at ${fmt(planNight.best)}`}</small>
-                        </div>
-                        <span className={`mw-chip mw-chip-${RATING_CLASS[planView.rate.level]}`}>{planView.rate.rating}</span>
+                      <div className="mw-view" ref={viewRef}>
+                        <MilkyWaySky
+                          epoch={planView.t}
+                          lat={ctx.lat}
+                          lon={ctx.lon}
+                          facing={planView.pos.azimuth}
+                          coreAlt={planView.pos.altitude}
+                          coreAz={planView.pos.azimuth}
+                          glow={band}
+                          moon={planView.moon}
+                          label={`Simulated view facing ${directionWord(planView.pos.azimuth)} on ${dayMonthLabel(planNight.date)}, ${planView.pos.altitude > 0 ? `core ${Math.round(planView.pos.altitude)} degrees up` : 'core below the horizon'}`}
+                        />
+                        <button
+                          type="button"
+                          className={spot ? 'mw-pin is-spot' : 'mw-pin'}
+                          onClick={spot ? () => { setSpot(false); setPlanSel(null); } : onSearch}
+                          aria-label={spot ? `Showing ${BEST_SPOT.name}. Go back to ${data.place.name}` : `Location ${data.place.name}. Search for another place`}
+                        >
+                          <MapPin size={12} aria-hidden="true" /> {placeName}{spot && <X size={11} aria-hidden="true" />}
+                        </button>
                       </div>
-                      <MilkyWaySky
-                        epoch={planView.t}
-                        lat={ctx.lat}
-                        lon={ctx.lon}
-                        facing={planView.pos.azimuth}
-                        coreAlt={planView.pos.altitude}
-                        coreAz={planView.pos.azimuth}
-                        glow={band}
-                        moon={planView.moon}
-                        label={`Simulated view facing ${directionWord(planView.pos.azimuth)} on ${dayMonthLabel(planNight.date)}, ${planView.pos.altitude > 0 ? `core ${Math.round(planView.pos.altitude)} degrees up` : 'core below the horizon'}`}
-                      />
+                      <p className="mw-caption">
+                        <span className={`mw-chip mw-chip-${RATING_CLASS[planView.rate.level]}`}>{planView.rate.rating}</span>
+                        <span>Face <strong>{directionWord(planView.pos.azimuth)} · {Math.round(planView.pos.azimuth)}°</strong>{planNight.start === null ? ' · no dark window with the core up' : ` · core ${Math.round(planNight.bestAlt)}° up at ${fmt(planNight.best)}`}</span>
+                      </p>
                       <div className="mw-slider">
                         <input
                           type="range"
@@ -385,9 +447,16 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
                         </div>
                         <p className="mw-time"><strong>{dayMonthLabel(planNight.date)} {planNight.date.slice(0, 4)}</strong> · {planNight.start === null ? 'core not up in the dark' : `${fmt(planNight.start)} to ${fmt(planNight.end)} · moon ${planNight.moonLit}%`}</p>
                       </div>
-                      <p className="mw-legend">A simulated view with the sky brightness estimated for {data.place.name}, always turned to the direction where the core is best placed that night. Cloud is not included.</p>
                     </>
                   )}
+                  <h3 className="mw-h">Best for {placeName}</h3>
+                  <div className="mw-best">
+                    <button type="button" disabled={!bestMonthNight} onClick={() => focusPlan(bestMonthNight?.date ?? null)} aria-label="Show the best view for the best month"><span>Best month</span><strong>{plan.bestMonth >= 0 ? MONTH_NAMES[plan.bestMonth] : '–'}</strong><small>Most moon-free core hours</small></button>
+                    <button type="button" disabled={!best} onClick={() => focusPlan(best?.date ?? null)} aria-label="Show the best view for the best night"><span>Best night</span><strong>{best ? dayMonthLabel(best.date) : '–'}</strong><small>{best ? `${formatDuration(best.freeMin)} moon-free` : ''}</small></button>
+                    <button type="button" disabled={!best} onClick={() => focusPlan(best?.date ?? null)} aria-label="Show the best view at the best time"><span>Best time</span><strong>{best ? fmt(best.best) : '–'}</strong><small>{best ? `Core ${Math.round(best.bestAlt)}° up, ${directionWord(best.bestAz)}` : ''}</small></button>
+                  </div>
+                  {spotRow}
+                  <p className="mw-legend">A simulated view with the sky brightness estimated for {placeName}, always turned to the direction where the core is best placed that night. Cloud is not included.</p>
                   <h3 className="mw-h">Season</h3>
                   <div className="mw-chart" role="img" aria-label="Moon-free core hours for each of the next 12 months">
                     <svg viewBox="0 0 340 130">
@@ -507,7 +576,7 @@ export function MilkyWaySheet({ open, data, timeFormat, units, onClose }: Props)
             </>
           )}
         </div>
-        <p className="sheet-foot">Night lights: NASA GIBS / Black Marble · Places: © OpenStreetMap contributors · Times for {data.place.name}</p>
+        <p className="sheet-foot">Night lights: NASA GIBS / Black Marble · Places: © OpenStreetMap contributors · Times for {placeName}</p>
       </div>
     </div>,
     document.body,

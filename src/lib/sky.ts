@@ -12,23 +12,37 @@ function normalizeDegrees(value: number): number {
 }
 
 /** UTC offset of a place on a local calendar date (follows daylight saving time). */
+const offsetFormatters = new Map<string, Intl.DateTimeFormat>();
+const offsetCache = new Map<string, number>();
+const clockFormatters = new Map<string, Intl.DateTimeFormat>();
+
 export function offsetSecondsForDate(date: string, timeZone: string, fallbackSeconds: number): number {
+  const key = `${timeZone}|${date}`;
+  const hit = offsetCache.get(key);
+  if (hit !== undefined) return hit;
   try {
     const utcNoon = Date.parse(`${date}T12:00:00Z`);
     if (!Number.isFinite(utcNoon)) return fallbackSeconds;
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hourCycle: 'h23',
-    }).formatToParts(new Date(utcNoon));
+    let fmt = offsetFormatters.get(timeZone);
+    if (!fmt) {
+      fmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+      });
+      offsetFormatters.set(timeZone, fmt);
+    }
+    const parts = fmt.formatToParts(new Date(utcNoon));
     const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
     const localAsUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
-    return Math.round((localAsUtc - utcNoon) / 1000);
+    const out = Math.round((localAsUtc - utcNoon) / 1000);
+    offsetCache.set(key, out);
+    return out;
   } catch {
     return fallbackSeconds;
   }
@@ -37,12 +51,12 @@ export function offsetSecondsForDate(date: string, timeZone: string, fallbackSec
 /** Local wall-clock "HH:MM" for an epoch time in the place's time zone. */
 export function localClockAt(epochSeconds: number, timeZone: string, fallbackOffsetSeconds = 0): string {
   try {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone,
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).formatToParts(new Date(epochSeconds * 1000));
+    let f = clockFormatters.get(timeZone);
+    if (!f) {
+      f = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+      clockFormatters.set(timeZone, f);
+    }
+    const parts = f.formatToParts(new Date(epochSeconds * 1000));
     const hour = parts.find((part) => part.type === 'hour')?.value ?? '00';
     const minute = parts.find((part) => part.type === 'minute')?.value ?? '00';
     return `${hour}:${minute}`;

@@ -1,4 +1,5 @@
 import { usePopup } from '../lib/usePopup';
+import { AuroraTips, AuroraView } from './AuroraPanel';
 import { createPortal } from 'react-dom';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
@@ -466,7 +467,7 @@ export function ConditionHistorySheet({
   }, [keyId, place, modelId, units]);
 
   // Back arrow, X, Escape, the phone's back button and a swipe all return to the tiles.
-  usePopup(open, onClose, '.hist-chart, .hist-scroll');
+  usePopup(open, onClose, '.hist-chart, .hist-scroll, .au-panel');
 
   useEffect(() => {
     if (open) setRange('72h');
@@ -486,6 +487,14 @@ export function ConditionHistorySheet({
       }))
       .filter((s) => s.sliced.length > 0);
   }, [data, rangeInfo, now]);
+
+  const auroraPoints = useMemo(() => {
+    if (keyId !== 'aurora' || !data || !data.series[0]) return [] as Array<{ t: number; v: number }>;
+    const ser = data.series[0];
+    const t0 = Date.now();
+    const pts = [...sliceSeries(ser, 720, 3, t0), ...sliceFuture(ser, 720, 3, t0)];
+    return pts.filter((p): p is { t: number; v: number } => typeof p.v === 'number');
+  }, [keyId, data]);
 
   if (!open) return null;
 
@@ -603,6 +612,9 @@ export function ConditionHistorySheet({
                       ))}
                     </div>
                   )}
+                  {keyId === 'aurora' && (
+                    <AuroraView points={auroraPoints} latitude={place.latitude} />
+                  )}
                   <HistoryChart
                     key={`${keyId}-${range}`}
                     series={sliced}
@@ -626,6 +638,7 @@ export function ConditionHistorySheet({
                     </div>
                   )}
                   {data.note && <p className="history-note">{data.note}</p>}
+                  {keyId === 'aurora' && <AuroraTips />}
                 </>
               )}
             </div>

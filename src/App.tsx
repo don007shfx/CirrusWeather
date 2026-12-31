@@ -762,6 +762,9 @@ export default function App() {
                 timeFormat={timeFormat}
                 onToggleTimeFormat={toggleTimeFormat}
                 simple={nowSimple}
+                onSearch={() => setSearchOpen(true)}
+                onLocate={handleLocateHere}
+                locating={locating}
               />
             )}
             {tab === 'forecast' && (

@@ -299,11 +299,45 @@ async function loadHistory(request: HistoryRequest): Promise<HistoryData> {
         .sort((a, b) => a.t - b.t);
       if (!points.length) throw new Error('Aurora history is unavailable right now.');
       const hours = Math.round((points[points.length - 1].t - points[0].t) / 3600000);
+      // Add NOAA's 3 day forecast and its 27 day outlook so the later ranges show what is coming (dashed).
+      let hasFuture = false;
+      try {
+        const fr = await fetch('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json', { signal });
+        if (fr.ok) {
+          const frows = (await fr.json()) as Array<{ time_tag?: string; kp?: number }>;
+          const lastT = points[points.length - 1].t;
+          for (const row of frows) {
+            const t = Date.parse(`${row.time_tag ?? ''}Z`);
+            const v = numberOrNull(row.kp);
+            if (Number.isFinite(t) && v !== null && t > lastT) points.push({ t, v });
+          }
+        }
+      } catch {
+        /* the forecast is optional */
+      }
+      try {
+        const orx = await fetch('https://services.swpc.noaa.gov/text/27-day-outlook.txt', { signal });
+        if (orx.ok) {
+          const text = await orx.text();
+          const MON: Record<string, number> = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+          const lastT = Math.max(...points.map((p) => p.t));
+          for (const line of text.split('\n')) {
+            const m = /^(\d{4}) (\w{3}) (\d{1,2})\s+\d+\s+\d+\s+(\d+(?:\.\d+)?)/.exec(line.trim());
+            if (!m || MON[m[2]] === undefined) continue;
+            const t = Date.UTC(Number(m[1]), MON[m[2]], Number(m[3]), 12);
+            if (t > lastT) points.push({ t, v: Number(m[4]) });
+          }
+        }
+      } catch {
+        /* the outlook is optional */
+      }
+      points.sort((a, b) => a.t - b.t);
+      hasFuture = points[points.length - 1].t > Date.now();
       return {
         utcOffsetSeconds: Math.round(-new Date().getTimezoneOffset() * 60),
         series: [{ id: 'kp', label: 'Kp index', color: '#b49cff', kind: 'bar', combine: 'max', points }],
         availableHours: hours,
-        note: 'NOAA publishes about 7 days of Kp. Longer ranges show everything it has. Times are on your device clock.',
+        note: hasFuture ? 'Solid bars are measured Kp (about 7 days). Dashed bars are NOAA\'s forecast: 3 days of Kp, then the highest Kp it expects each day for up to 27 days. Times are on your device clock.' : 'NOAA publishes about 7 days of Kp. Longer ranges show everything it has. Times are on your device clock.',
       };
     }
     case 'ceiling': {
