@@ -34,6 +34,47 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+export interface AppRelease {
+  version: string;
+  url: string;
+}
+
+const RELEASE_LIST = 'https://api.github.com/repos/don007shfx/CirrusWeather/releases?per_page=40';
+
+/** Every GitHub release that has an APK, newest first. */
+export async function fetchAppReleases(): Promise<AppRelease[]> {
+  const response = await fetch(RELEASE_LIST, {
+    cache: 'no-store',
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'CirrusWeather' },
+  });
+  if (!response.ok) throw new Error('Could not reach GitHub.');
+  const list = (await response.json()) as Array<LatestRelease & { draft?: boolean; prerelease?: boolean }>;
+  const out: AppRelease[] = [];
+  for (const release of list) {
+    if (release.draft || release.prerelease) continue;
+    const version = (release.tag_name || '').replace(/^v/i, '');
+    if (!/^\d+(\.\d+)*$/.test(version)) continue;
+    const asset = (release.assets || []).find((a) => a.name === `cirrusweather-${version}.apk`);
+    if (asset?.browser_download_url) out.push({ version, url: asset.browser_download_url });
+  }
+  return out.sort((a, b) => compareVersions(b.version, a.version));
+}
+
+/** The choices in the picker: any newer build, the installed one, and up to 5 older ones. */
+export function pickerChoices(all: AppRelease[], current: string): AppRelease[] {
+  const newer = all.filter((r) => compareVersions(r.version, current) > 0);
+  const same = all.filter((r) => compareVersions(r.version, current) === 0);
+  const older = all.filter((r) => compareVersions(r.version, current) < 0).slice(0, 5);
+  return [...newer, ...same, ...older];
+}
+
+/** Download one release's APK and open Android's installer. */
+export async function installAppRelease(release: AppRelease): Promise<string> {
+  const result = await CirrusUpdate.installApk({ url: release.url });
+  if (result.status === 'permission') return 'Allow this app to install apps, then pick the version again.';
+  return `Downloaded ${release.version}. Tap Install on the Android screen.`;
+}
+
 function pickApk(release: LatestRelease, version: string): ReleaseAsset | undefined {
   const assets = (release.assets || []).filter((asset) => asset.name.toLowerCase().endsWith('.apk'));
   const exact = `cirrusweather-${version}.apk`;

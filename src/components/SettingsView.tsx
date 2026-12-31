@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { ArrowLeft, X } from 'lucide-react';
-import { isAndroidApp, runAppUpdate } from '../lib/appUpdate';
+import { compareVersions, fetchAppReleases, installAppRelease, isAndroidApp, pickerChoices, type AppRelease } from '../lib/appUpdate';
 import { usePopup } from '../lib/usePopup';
 import type { ThemePreference, UnitPreference } from '../lib/storage';
 
@@ -13,7 +13,7 @@ interface SettingsViewProps {
   onClose: () => void;
 }
 
-export const APP_VERSION = '2.3.2';
+export const APP_VERSION = '2.3.3';
 export const APP_RELEASE_DATE = 'December 30, 2026';
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
@@ -237,7 +237,23 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
   const [visitors, setVisitors] = useState<number | null>(null);
   const [updateNote, setUpdateNote] = useState('');
   const [updating, setUpdating] = useState(false);
+  const [releases, setReleases] = useState<AppRelease[] | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [checkFailed, setCheckFailed] = useState(false);
   const androidApp = isAndroidApp();
+  useEffect(() => {
+    if (!androidApp) return;
+    let alive = true;
+    fetchAppReleases()
+      .then((list) => alive && setReleases(list))
+      .catch(() => alive && setCheckFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [androidApp]);
+  const latest = releases && releases[0] ? releases[0].version : null;
+  const upToDate = latest !== null && compareVersions(latest, APP_VERSION) <= 0;
+  const updateLabel = latest === null ? (checkFailed ? 'Update' : 'Checking…') : upToDate ? 'Updated' : `Update to: ${latest}`;
   useEffect(() => {
     if (Capacitor.isNativePlatform()) return;
     let alive = true;
@@ -311,25 +327,68 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
             {androidApp && (
               <button
                 type="button"
-                className="about-update"
-                disabled={updating}
+                className={`about-update${upToDate ? ' is-updated' : ''}`}
+                disabled={updating || (latest === null && !checkFailed)}
                 onClick={() => {
-                  setUpdating(true);
+                  if (releases) {
+                    setPickerOpen(true);
+                    return;
+                  }
                   setUpdateNote('Checking…');
-                  runAppUpdate(APP_VERSION)
-                    .then((note) => setUpdateNote(note))
-                    .catch((err: unknown) => {
-                      const message = err instanceof Error ? err.message : '';
-                      setUpdateNote(message || 'Could not check for an update.');
+                  fetchAppReleases()
+                    .then((list) => {
+                      setReleases(list);
+                      setCheckFailed(false);
+                      setUpdateNote('');
                     })
-                    .finally(() => setUpdating(false));
+                    .catch((err: unknown) => setUpdateNote(err instanceof Error ? err.message : 'Could not check for an update.'));
                 }}
               >
-                Update
+                {updateLabel}
               </button>
             )}
           </div>
           {androidApp && updateNote && <p className="about-update-note">{updateNote}</p>}
+          {androidApp && pickerOpen && releases && (
+            <div className="ver-picker" role="dialog" aria-modal="true" aria-label="Choose a version" onClick={() => setPickerOpen(false)}>
+              <div className="ver-sheet" onClick={(e) => e.stopPropagation()}>
+                <div className="ver-head">
+                  <h3>Choose a version</h3>
+                  <button type="button" className="icon-btn" aria-label="Close" onClick={() => setPickerOpen(false)}>
+                    <X size={18} />
+                  </button>
+                </div>
+                <p className="ver-warn">Installed: {APP_VERSION}. Android blocks going back to an older version over a newer one, so for an older version it may ask you to uninstall Cirrus first, which clears saved places and settings.</p>
+                <ul className="ver-list">
+                  {pickerChoices(releases, APP_VERSION).map((r, i) => {
+                    const cmp = compareVersions(r.version, APP_VERSION);
+                    const tag = cmp > 0 ? (i === 0 ? 'Latest' : 'Newer') : cmp === 0 ? 'Installed · reinstall' : 'Older';
+                    return (
+                      <li key={r.version}>
+                        <button
+                          type="button"
+                          className={cmp === 0 ? 'is-current' : ''}
+                          disabled={updating}
+                          onClick={() => {
+                            setUpdating(true);
+                            setUpdateNote('Downloading ' + r.version + '…');
+                            setPickerOpen(false);
+                            installAppRelease(r)
+                              .then((note) => setUpdateNote(note))
+                              .catch((err: unknown) => setUpdateNote(err instanceof Error ? err.message : 'Could not download that version.'))
+                              .finally(() => setUpdating(false));
+                          }}
+                        >
+                          <b>{r.version}</b>
+                          <span>{tag}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </div>
+          )}
           <h3 className="about-title">Cirrus Weather</h3>
           <dl className="about-list">
             <div className="about-row">
