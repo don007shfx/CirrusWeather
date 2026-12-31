@@ -13,6 +13,7 @@ import org.json.JSONObject;
 final class WeatherColumns {
     static final int MAX = 8;
     private static final int[] COL = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6, R.id.c7};
+    private static final int[] DAY = {R.id.c0_day, R.id.c1_day, R.id.c2_day, R.id.c3_day, R.id.c4_day, R.id.c5_day, R.id.c6_day, R.id.c7_day};
     private static final int[] LABEL = {R.id.c0_label, R.id.c1_label, R.id.c2_label, R.id.c3_label, R.id.c4_label, R.id.c5_label, R.id.c6_label, R.id.c7_label};
     private static final int[] ICON = {R.id.c0_icon, R.id.c1_icon, R.id.c2_icon, R.id.c3_icon, R.id.c4_icon, R.id.c5_icon, R.id.c6_icon, R.id.c7_icon};
     private static final int[] TEMP = {R.id.c0_temp, R.id.c1_temp, R.id.c2_temp, R.id.c3_temp, R.id.c4_temp, R.id.c5_temp, R.id.c6_temp, R.id.c7_temp};
@@ -43,6 +44,7 @@ final class WeatherColumns {
         for (int i = 0; i < MAX; i += 1) v.setViewVisibility(COL[i], i < n ? View.VISIBLE : View.GONE);
         if (json == null) return 0;
         try {
+            for (int i = 0; i < MAX; i += 1) v.setViewVisibility(DAY[i], days ? View.GONE : View.INVISIBLE);
             if (days) return fillDays(c, v, json, offset, n, tall);
             return fillHours(c, v, json, offset, n, tall);
         } catch (Exception e) {
@@ -109,6 +111,8 @@ final class WeatherColumns {
         }
         int total = Math.min(48, time.length() - start);
         boolean h24 = DateFormat.is24HourFormat(c);
+        SimpleDateFormat din = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        SimpleDateFormat dout = new SimpleDateFormat("EEE", Locale.getDefault());
         for (int i = 0; i < n; i += 1) {
             int k = start + offset + i;
             if (offset + i >= total || k >= time.length() || temp.isNull(k)) {
@@ -117,6 +121,10 @@ final class WeatherColumns {
             }
             v.setViewVisibility(COL[i], View.VISIBLE);
             int hour = Integer.parseInt(time.getString(k).substring(11, 13));
+            if (i == 0 || hour == 0) {
+                v.setTextViewText(DAY[i], dout.format(din.parse(time.getString(k).substring(0, 10))));
+                v.setViewVisibility(DAY[i], View.VISIBLE);
+            }
             String label = offset + i == 0 ? "Now" : h24 ? String.format(Locale.US, "%02d:00", hour)
                 : (hour % 12 == 0 ? 12 : hour % 12) + (hour < 12 ? " AM" : " PM");
             int p = pop.isNull(k) ? 0 : pop.getInt(k);

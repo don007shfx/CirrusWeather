@@ -13,7 +13,7 @@ interface SettingsViewProps {
   onClose: () => void;
 }
 
-export const APP_VERSION = '2.2.3';
+export const APP_VERSION = '2.2.4';
 export const APP_RELEASE_DATE = 'December 30, 2026';
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [

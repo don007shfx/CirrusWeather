@@ -200,6 +200,9 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         PendingIntent open = openApp(context);
         if (forecast && kind != 0) {
             v.setTextViewText(R.id.w_temp, temp);
+            // 2.2.4: Days across and Hours across show the temperature and conditions 50% larger.
+            v.setTextViewTextSize(R.id.w_temp, TypedValue.COMPLEX_UNIT_SP, tempSp * 1.5f);
+            v.setTextViewTextSize(R.id.w_cond, TypedValue.COMPLEX_UNIT_SP, 21f);
             v.setOnClickPendingIntent(R.id.w_header, open);
             int n = WeatherColumns.count(w);
             JSONObject data = WeatherRepo.cached(context);
