@@ -33,7 +33,9 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         final PendingResult pending = goAsync();
         new Thread(() -> {
             try {
-                if (WeatherRepo.fetch(context)) renderAll(context, mgr, ids);
+                WeatherRepo.fetch(context);
+                for (int id : ids) if (WeatherRepo.hasOwnPlace(context, id)) WeatherRepo.fetchWidget(context, id);
+                renderAll(context, mgr, ids);
             } finally {
                 pending.finish();
             }
@@ -89,7 +91,46 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         System.arraycopy(c, 0, ids, a.length + b.length, c.length);
         if (ids.length == 0) return;
         WeatherRepo.fetch(context);
+        for (int id : ids) if (WeatherRepo.hasOwnPlace(context, id)) WeatherRepo.fetchWidget(context, id);
         renderAll(context, mgr, ids);
+    }
+
+    /** Redraws one widget now, then again once its forecast has downloaded. */
+    static void refreshOne(Context context, int id) {
+        AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+        render(context, mgr, id);
+        new Thread(() -> {
+            boolean ok = WeatherRepo.hasOwnPlace(context, id) ? WeatherRepo.fetchWidget(context, id) : WeatherRepo.fetch(context);
+            if (ok) {
+                render(context, mgr, id);
+                if (kindOf(mgr, id) == 0) mgr.notifyAppWidgetViewDataChanged(id, R.id.w_list);
+            }
+        }).start();
+    }
+
+    private static PendingIntent pickPlace(Context context, int id) {
+        Intent i = new Intent(context, WidgetPlaceActivity.class)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            .setData(Uri.parse("cirrus://place/" + id))
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        return PendingIntent.getActivity(context, 1000 + id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Shortens text with … so it fits in maxDp at sizeSp. */
+    private static CharSequence fit(Context c, CharSequence text, float sizeSp, boolean bold, float maxDp) {
+        if (maxDp <= 0) return "";
+        android.text.TextPaint tp = new android.text.TextPaint();
+        tp.setTextSize(sizeSp * c.getResources().getConfiguration().fontScale);
+        tp.setFakeBoldText(false);
+        tp.setTypeface(bold ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+        return android.text.TextUtils.ellipsize(text, tp, maxDp, android.text.TextUtils.TruncateAt.END);
+    }
+
+    private static float widthDp(Context c, CharSequence text, float sizeSp, boolean bold) {
+        android.text.TextPaint tp = new android.text.TextPaint();
+        tp.setTextSize(sizeSp * c.getResources().getConfiguration().fontScale);
+        tp.setTypeface(bold ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+        return tp.measureText(text.toString());
     }
 
     private static void renderAll(Context context, AppWidgetManager mgr, int[] ids) {
@@ -143,11 +184,11 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         int layout = forecast && kind != 0 ? R.layout.widget_columns : forecast ? R.layout.widget_forecast : wide ? R.layout.widget_wide : R.layout.widget_compact;
         RemoteViews v = new RemoteViews(context.getPackageName(), layout);
 
-        JSONObject json = WeatherRepo.cached(context);
+        JSONObject json = WeatherRepo.cached(context, id);
         boolean day = true;
         String temp = "--°";
         String hilo = "";
-        String cond = WeatherRepo.hasPlace(context) ? "Loading…" : "Open Cirrus once to set a place";
+        String cond = WeatherRepo.hasPlace(context) || WeatherRepo.hasOwnPlace(context, id) ? "Loading…" : "Open Cirrus once to set a place";
         String icon = "☁️";
         String wind = "";
         String rain = "";
@@ -187,7 +228,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         if (layout != R.layout.widget_compact) {
             v.setTextViewText(R.id.w_icon, icon);
             v.setTextViewText(R.id.w_cond, cond);
-            v.setTextViewText(R.id.w_place, WeatherRepo.placeName(context));
+            v.setTextViewText(R.id.w_place, WeatherRepo.placeName(context, id));
             v.setTextViewTextSize(R.id.w_cond, TypedValue.COMPLEX_UNIT_SP, 14f);
             v.setTextViewTextSize(R.id.w_place, TypedValue.COMPLEX_UNIT_SP, 12f);
             v.setTextViewTextSize(R.id.w_icon, TypedValue.COMPLEX_UNIT_SP, Math.max(22f, tempSp * 0.85f));
@@ -198,6 +239,23 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         }
 
         PendingIntent open = openApp(context);
+        if (forecast) {
+            // 2.2.5: the place sits in the header, evenly spaced between the conditions and the buttons.
+            boolean cols = kind != 0;
+            float tSp = cols ? tempSp * 1.5f : tempSp;
+            float cSp = cols ? 21f : 14f;
+            float iconSp = Math.max(22f, tempSp * 0.85f);
+            String place = WeatherRepo.placeName(context, id);
+            float room = w - 20f - iconSp * 1.25f - 6f - widthDp(context, temp, tSp, true) - 10f
+                - (cols ? 94f : 70f) - 16f;
+            float placeW = Math.min(widthDp(context, place, 13f, true), Math.max(40f, room * 0.4f));
+            float condRoom = room - placeW;
+            v.setTextViewText(R.id.w_cond, fit(context, cond, cSp, false, condRoom));
+            v.setTextViewText(R.id.w_hilo, fit(context, hilo, tempSp > 32f ? 13f : 11f, false, condRoom));
+            v.setTextViewText(R.id.w_place, fit(context, place, 13f, true, placeW));
+            v.setTextViewTextSize(R.id.w_place, TypedValue.COMPLEX_UNIT_SP, 13f);
+            v.setOnClickPendingIntent(R.id.w_place, pickPlace(context, id));
+        }
         if (forecast && kind != 0) {
             v.setTextViewText(R.id.w_temp, temp);
             // 2.2.4: Days across and Hours across show the temperature and conditions 50% larger.
@@ -205,7 +263,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
             v.setTextViewTextSize(R.id.w_cond, TypedValue.COMPLEX_UNIT_SP, 21f);
             v.setOnClickPendingIntent(R.id.w_header, open);
             int n = WeatherColumns.count(w);
-            JSONObject data = WeatherRepo.cached(context);
+            JSONObject data = WeatherRepo.cached(context, id);
             int total = WeatherColumns.total(data == null ? new JSONObject() : data, kind == 1);
             int off = Math.max(0, Math.min(WeatherRepo.offset(context, id), Math.max(0, total - n)));
             WeatherRepo.setOffset(context, id, off);

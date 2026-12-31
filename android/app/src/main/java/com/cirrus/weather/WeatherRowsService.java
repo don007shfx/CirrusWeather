@@ -44,7 +44,7 @@ public class WeatherRowsService extends RemoteViewsService {
         @Override
         public void onDataSetChanged() {
             rows.clear();
-            JSONObject json = WeatherRepo.cached(context);
+            JSONObject json = WeatherRepo.cached(context, widgetId);
             if (json == null) return;
             try {
                 if ("daily".equals(WeatherRepo.mode(context, widgetId))) buildDaily(json);

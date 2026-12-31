@@ -36,6 +36,52 @@ final class WeatherRepo {
         return prefs(c).getString("name", "");
     }
 
+    /** 2.2.5: a widget can show its own city instead of the app's place. */
+    static boolean hasOwnPlace(Context c, int widgetId) {
+        return prefs(c).getString("wlat_" + widgetId, null) != null;
+    }
+
+    static void saveWidgetPlace(Context c, int widgetId, String name, double lat, double lon) {
+        prefs(c).edit()
+            .putString("wname_" + widgetId, name)
+            .putString("wlat_" + widgetId, String.valueOf(lat))
+            .putString("wlon_" + widgetId, String.valueOf(lon))
+            .remove("json_" + widgetId)
+            .apply();
+    }
+
+    static void clearWidgetPlace(Context c, int widgetId) {
+        prefs(c).edit().remove("wname_" + widgetId).remove("wlat_" + widgetId)
+            .remove("wlon_" + widgetId).remove("json_" + widgetId).apply();
+    }
+
+    static String placeName(Context c, int widgetId) {
+        return hasOwnPlace(c, widgetId) ? prefs(c).getString("wname_" + widgetId, "") : placeName(c);
+    }
+
+    static JSONObject cached(Context c, int widgetId) {
+        if (!hasOwnPlace(c, widgetId)) return cached(c);
+        String raw = prefs(c).getString("json_" + widgetId, null);
+        if (raw == null) return null;
+        try {
+            return new JSONObject(raw);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Downloads a fresh forecast for one widget that has its own city. Call off the main thread. */
+    static boolean fetchWidget(Context c, int widgetId) {
+        SharedPreferences p = prefs(c);
+        String lat = p.getString("wlat_" + widgetId, null);
+        String lon = p.getString("wlon_" + widgetId, null);
+        if (lat == null || lon == null) return false;
+        String body = download(lat, lon, imperial(c));
+        if (body == null) return false;
+        p.edit().putString("json_" + widgetId, body).apply();
+        return true;
+    }
+
     static JSONObject cached(Context c) {
         String raw = prefs(c).getString("json", null);
         if (raw == null) return null;
@@ -53,29 +99,47 @@ final class WeatherRepo {
         String lon = p.getString("lon", null);
         if (lat == null || lon == null) return false;
         boolean imperial = "imperial".equals(p.getString("units", "metric"));
+        String body = download(lat, lon, imperial);
+        if (body == null) return false;
+        p.edit().putString("json", body).putLong("fetched", System.currentTimeMillis()).apply();
+        return true;
+    }
+
+    /** Returns the Open-Meteo answer for a place, or null. Call off the main thread. */
+    static String download(String lat, String lon, boolean imperial) {
         String url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
             + "&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m"
             + "&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,wind_speed_10m,is_day"
             + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max"
             + "&forecast_days=14&timezone=auto"
             + (imperial ? "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch" : "");
+        String body = get(url);
+        if (body == null) return null;
+        try {
+            JSONObject json = new JSONObject(body);
+            if (!json.has("current") || !json.has("hourly") || !json.has("daily")) return null;
+            return body;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Plain HTTP GET; returns the body on 200, else null. Call off the main thread. */
+    static String get(String url) {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(20000);
-            if (conn.getResponseCode() != 200) return false;
+            if (conn.getResponseCode() != 200) return null;
             StringBuilder sb = new StringBuilder();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
                 String line;
                 while ((line = r.readLine()) != null) sb.append(line);
             }
-            JSONObject json = new JSONObject(sb.toString());
-            if (!json.has("current") || !json.has("hourly") || !json.has("daily")) return false;
-            p.edit().putString("json", sb.toString()).putLong("fetched", System.currentTimeMillis()).apply();
-            return true;
+            return sb.toString();
         } catch (Exception e) {
-            return false;
+            return null;
         } finally {
             if (conn != null) conn.disconnect();
         }
@@ -99,6 +163,7 @@ final class WeatherRepo {
 
     static void clearMode(Context c, int widgetId) {
         prefs(c).edit().remove("mode_" + widgetId).remove("off_" + widgetId).apply();
+        clearWidgetPlace(c, widgetId);
     }
 
     static String temp(double v) {
