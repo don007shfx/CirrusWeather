@@ -126,6 +126,32 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         return android.text.TextUtils.ellipsize(text, tp, maxDp, android.text.TextUtils.TruncateAt.END);
     }
 
+    /** Breaks text at spaces into at most maxLines lines that fit maxDp; the last line gets … if cut. */
+    private static String wrap(Context c, String text, float sizeSp, float maxDp, int maxLines) {
+        if (widthDp(c, text, sizeSp, true) <= maxDp) return text;
+        String[] words = text.split(" ");
+        StringBuilder out = new StringBuilder();
+        StringBuilder line = new StringBuilder();
+        int lines = 1;
+        for (int i = 0; i < words.length; i++) {
+            String tryLine = line.length() == 0 ? words[i] : line + " " + words[i];
+            if (line.length() == 0 || widthDp(c, tryLine, sizeSp, true) <= maxDp) {
+                line = new StringBuilder(tryLine);
+            } else if (lines < maxLines) {
+                out.append(line).append('\n');
+                line = new StringBuilder(words[i]);
+                lines++;
+            } else {
+                StringBuilder rest = new StringBuilder(line);
+                for (int j = i; j < words.length; j++) rest.append(' ').append(words[j]);
+                line = rest;
+                break;
+            }
+        }
+        out.append(fit(c, line.toString(), sizeSp, true, maxDp));
+        return out.toString();
+    }
+
     private static float widthDp(Context c, CharSequence text, float sizeSp, boolean bold) {
         android.text.TextPaint tp = new android.text.TextPaint();
         tp.setTextSize(sizeSp * c.getResources().getConfiguration().fontScale);
@@ -248,12 +274,15 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
             String place = WeatherRepo.placeName(context, id);
             float room = w - 20f - iconSp * 1.25f - 6f - widthDp(context, temp, tSp, true) - 10f
                 - (cols ? 94f : 70f) - 16f;
-            float placeW = Math.min(widthDp(context, place, 13f, true), Math.max(40f, room * 0.4f));
+            // 2.2.6: Days/Hours across show the place 50% larger and wrap it instead of cutting it.
+            float pSp = cols ? 19.5f : 13f;
+            float nat = widthDp(context, place, pSp, true);
+            float placeW = cols ? Math.min(nat, Math.max(60f, room * 0.5f)) : Math.min(nat, Math.max(40f, room * 0.4f));
             float condRoom = room - placeW;
             v.setTextViewText(R.id.w_cond, fit(context, cond, cSp, false, condRoom));
             v.setTextViewText(R.id.w_hilo, fit(context, hilo, tempSp > 32f ? 13f : 11f, false, condRoom));
-            v.setTextViewText(R.id.w_place, fit(context, place, 13f, true, placeW));
-            v.setTextViewTextSize(R.id.w_place, TypedValue.COMPLEX_UNIT_SP, 13f);
+            v.setTextViewText(R.id.w_place, cols ? wrap(context, place, pSp, placeW + 2f, 2) : fit(context, place, pSp, true, placeW));
+            v.setTextViewTextSize(R.id.w_place, TypedValue.COMPLEX_UNIT_SP, pSp);
             v.setOnClickPendingIntent(R.id.w_place, pickPlace(context, id));
         }
         if (forecast && kind != 0) {
