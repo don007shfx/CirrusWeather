@@ -48,6 +48,7 @@ import { Hero } from './Hero';
 import { MilkyWaySheet } from './MilkyWaySheet';
 import { MeteorSheet } from './MeteorSheet';
 import { nextShowerSummary } from '../lib/meteors';
+import { asteroidDistance, closestAsteroid, loadAsteroids } from '../lib/asteroids';
 import { moonAltAz } from '../lib/sky';
 import { placeCtx, tonightDate } from '../lib/milkyWaySummary';
 import { milkyWaySummary, mwReopen, metReopen } from '../lib/milkyWaySummary';
@@ -345,6 +346,15 @@ export function NowView({
     const ctx = placeCtx(data);
     return nextShowerSummary(tonightDate(data), ctx, false, (e) => moonAltAz(e, ctx.lat, ctx.lon).altitude);
   }, [data]);
+  const [rockLine, setRockLine] = useState('');
+  useEffect(() => {
+    let live = true;
+    loadAsteroids().then((l) => {
+      const a = closestAsteroid(l);
+      if (live) setRockLine(a ? `Asteroid ${a.name}: ${asteroidDistance(a, false).split(' (')[0]}` : '');
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
   const closeHistory = useCallback(() => setHistoryStat(null), []);
   const [atStart, setAtStart] = useState(false);
   const [atEnd, setAtEnd] = useState(false);
@@ -786,15 +796,16 @@ export function NowView({
                   className="stat-card stat-card--tap mw-tile mw-tile--half met-tile"
                   onClick={() => setMetOpen(true)}
                   aria-haspopup="dialog"
-                  aria-label={`Meteor showers: ${met.value}. ${met.sub}. Open`}
+                  aria-label={`Asteroids and meteors: ${met.value}. ${met.sub}. ${rockLine}. Open`}
                 >
                   <span className="stat-icon" style={{ color: '#bfe6ff', background: '#bfe6ff1c' }}>
                     <Sparkles size={17} />
                   </span>
                   <ChevronRight className="stat-more" size={15} aria-hidden="true" />
-                  <span className="stat-label">Meteor showers</span>
+                  <span className="stat-label">Asteroids &amp; Meteors</span>
                   <strong className="stat-value">{met.value}</strong>
                   <span className="stat-sub">{met.sub}</span>
+                  {rockLine && <span className="stat-sub">{rockLine}</span>}
                 </button>
               </div>,
             ];

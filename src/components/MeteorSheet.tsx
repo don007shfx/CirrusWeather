@@ -6,6 +6,7 @@ import { clock, directionWord, equatorialAltAz, visibilityOfPlace } from '../lib
 import { dayMonthLabel, MONTH_NAMES, placeCtx, tonightDate } from '../lib/milkyWaySummary';
 import { cachedGlow, findDarkPlaces, glowBand, loadGlow, type DarkPlace } from '../lib/lightPollution';
 import { moonAltAz } from '../lib/sky';
+import { ASTEROID_LINKS, ASTEROID_TIPS, asteroidDistance, asteroidSize, loadAsteroids, type Asteroid } from '../lib/asteroids';
 import { METEOR_LINKS, METEOR_TIPS, daysUntil, meteorView, showersOfYear } from '../lib/meteors';
 import { MeteorSky } from './MeteorSky';
 import { usePopup } from '../lib/usePopup';
@@ -22,7 +23,7 @@ interface Props {
   locating?: boolean;
 }
 
-type Mode = 'sky' | 'places' | 'photo';
+type Mode = 'sky' | 'asteroids' | 'places' | 'photo';
 const RATING_CLASS = ['excellent', 'good', 'fair', 'poor'];
 
 export function MeteorSheet({ open, data, timeFormat, units, onClose, onSearch, onLocate, locating }: Props) {
@@ -37,6 +38,8 @@ export function MeteorSheet({ open, data, timeFormat, units, onClose, onSearch, 
   const [glow, setGlow] = useState<number | null>(null);
   const [places, setPlaces] = useState<{ status: 'idle' | 'loading' | 'ok' | 'error' | 'timeout'; list: DarkPlace[] }>({ status: 'idle', list: [] });
   const [placeRetry, setPlaceRetry] = useState(0);
+  const [rocks, setRocks] = useState<{ status: 'loading' | 'ok' | 'error'; list: Asteroid[] }>({ status: 'loading', list: [] });
+  const [rockRetry, setRockRetry] = useState(0);
   const placeKey = `${ctx.lat.toFixed(3)},${ctx.lon.toFixed(3)}`;
 
   const list = useMemo(() => showersOfYear(year), [year]);
@@ -82,6 +85,14 @@ export function MeteorSheet({ open, data, timeFormat, units, onClose, onSearch, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode, placeKey, glow, placeRetry, shower.id]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true;
+    setRocks({ status: 'loading', list: [] });
+    loadAsteroids().then((l) => live && setRocks({ status: 'ok', list: l })).catch(() => live && setRocks({ status: 'error', list: [] }));
+    return () => { live = false; };
+  }, [open, rockRetry]);
+
   if (!open || !view) return null;
 
   const now = t ?? view.best;
@@ -96,23 +107,23 @@ export function MeteorSheet({ open, data, timeFormat, units, onClose, onSearch, 
   const rate = Math.round(view.rate * (radiantNow.altitude > 0 ? 1 : 0));
 
   return createPortal(
-    <div className="overlay model-overlay history-overlay moon-overlay mw-overlay" role="dialog" aria-modal="true" aria-label="Meteor showers">
+    <div className="overlay model-overlay history-overlay moon-overlay mw-overlay" role="dialog" aria-modal="true" aria-label="Asteroids and meteors">
       <div className="overlay-backdrop" onClick={onClose} />
       <div className="model-sheet history-sheet moon-sheet mw-sheet">
         <div className="sheet-grabber" />
         <div className="history-head">
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Back"><ArrowLeft size={20} /></button>
           <div className="history-title">
-            <span className="eyebrow">Meteor showers</span>
+            <span className="eyebrow">Asteroids &amp; Meteors</span>
             <h2>{shower.name}</h2>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close meteor showers"><X size={20} /></button>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close asteroids and meteors"><X size={20} /></button>
         </div>
 
-        <div className="hist-range moon-mode" role="tablist" aria-label="Meteor shower view">
-          {(['sky', 'places', 'photo'] as const).map((m) => (
+        <div className="hist-range moon-mode" role="tablist" aria-label="Asteroids and meteors view">
+          {(['sky', 'asteroids', 'places', 'photo'] as const).map((m) => (
             <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'is-active' : ''} onClick={() => setMode(m)}>
-              {m === 'sky' ? 'Sky' : m === 'places' ? 'Places' : 'Photo'}
+              {m === 'sky' ? 'Sky' : m === 'asteroids' ? 'Asteroids' : m === 'places' ? 'Places' : 'Photo'}
             </button>
           ))}
         </div>
@@ -210,9 +221,36 @@ export function MeteorSheet({ open, data, timeFormat, units, onClose, onSearch, 
             </>
           )}
 
+          {mode === 'asteroids' && (
+            <>
+              <p className="mw-note">Asteroids passing Earth in the next 7 days, soonest first. One Moon distance is about {dist(384400)}. Times are for {data.place.name}.</p>
+              {rocks.status === 'loading' && <p className="mw-note">Loading close approaches…</p>}
+              {rocks.status === 'error' && <p className="mw-note">Could not load NASA's list. <button type="button" className="mw-link" onClick={() => setRockRetry((n) => n + 1)}>Try again</button></p>}
+              {rocks.status === 'ok' && rocks.list.length === 0 && <p className="mw-note">No close approaches listed for the next 7 days.</p>}
+              <ul className="mw-places">
+                {rocks.list.map((a) => {
+                  const when = new Date(a.epoch * 1000);
+                  let day = '';
+                  try { day = new Intl.DateTimeFormat('en-CA', { timeZone: ctx.tz, day: 'numeric', month: 'short' }).format(when); } catch { day = when.toISOString().slice(5, 10); }
+                  return (
+                    <li key={a.id + a.epoch}>
+                      <div>
+                        <strong>{a.name}{a.hazardous ? ' · watched by NASA' : ''}</strong>
+                        <span>{day} {fmt(a.epoch)} · {asteroidDistance(a, units === 'imperial')}</span>
+                        <span>About {asteroidSize(a, units === 'imperial')} wide · {a.kms.toFixed(1)} km/s</span>
+                      </div>
+                      {a.url && <a href={a.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${a.name} at NASA`}><ExternalLink size={14} /></a>}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="mw-legend">Almost all of these are too faint to see without a telescope. "Watched by NASA" means it is large and comes within about 7.5 million km, not that it will hit us. Source: NASA NeoWs.</p>
+            </>
+          )}
+
           {mode === 'places' && (
             <>
-              <p className="mw-note">Dark places for {shower.name}, on the side of town away from the city glow. For the best view, pick a site with open sky toward the {directionWord(view.radiantAz)}.</p>
+              <p className="mw-note">Dark places for {shower.name} and asteroid watching, on the side of town away from the city glow. For the best view, pick a site with open sky toward the {directionWord(view.radiantAz)}.</p>
               <div className="mw-spotrow">
                 <div className="mw-locbox">
                   <span><MapPin size={11} aria-hidden="true" /> Location</span>
@@ -256,9 +294,15 @@ export function MeteorSheet({ open, data, timeFormat, units, onClose, onSearch, 
                   <ul className="mw-list">{g.items.map((i) => <li key={i}>{i}</li>)}</ul>
                 </div>
               ))}
+              {ASTEROID_TIPS.map((g) => (
+                <div key={g.title} className="mt-tip">
+                  <h3 className="mw-h">{g.title}</h3>
+                  <ul className="mw-list">{g.items.map((i) => <li key={i}>{i}</li>)}</ul>
+                </div>
+              ))}
               <h3 className="mw-h">Links</h3>
               <ul className="mw-places mt-links">
-                {METEOR_LINKS.map((l) => (
+                {[...METEOR_LINKS, ...ASTEROID_LINKS].map((l) => (
                   <li key={l.url}>
                     <div><strong>{l.title}</strong><span>{l.note}</span></div>
                     <a href={l.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${l.title}`}><ExternalLink size={14} /></a>
@@ -268,7 +312,7 @@ export function MeteorSheet({ open, data, timeFormat, units, onClose, onSearch, 
             </>
           )}
         </div>
-        <p className="sheet-foot">Showers: IMO and AMS averages · Night lights: NASA GIBS · Places: © OpenStreetMap contributors · Times for {data.place.name}</p>
+        <p className="sheet-foot">Showers: IMO and AMS averages · Asteroids: NASA NeoWs · Night lights: NASA GIBS · Places: © OpenStreetMap contributors · Times for {data.place.name}</p>
       </div>
     </div>,
     document.body,
