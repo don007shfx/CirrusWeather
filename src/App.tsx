@@ -49,6 +49,8 @@ import {
   loadSensor,
   loadTheme,
   loadTimeFormat,
+  loadMotionOpacity,
+  applyMotionOpacity,
   loadUnits,
   saveCachedForecast,
   saveModel,
@@ -160,6 +162,9 @@ export default function App() {
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useState<Tab>('now');
   const [nowSimple, setNowSimple] = useState(false);
+  useEffect(() => {
+    applyMotionOpacity(loadMotionOpacity());
+  }, []);
   const [forecastLongRange, setForecastLongRange] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);

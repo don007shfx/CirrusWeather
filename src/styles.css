@@ -670,13 +670,13 @@ svg {
   display: grid;
   place-items: center;
   transform: translateY(-50%);
-  opacity: 0.3;
+  opacity: var(--motion-opacity, 0.62);
   pointer-events: none;
   filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.22)) saturate(0.92);
 }
 
 .hero-simple-bg.is-dragging {
-  opacity: 0.6;
+  opacity: var(--motion-opacity-drag, 0.9);
   cursor: grabbing;
   z-index: 5;
 }
@@ -899,13 +899,13 @@ svg {
   z-index: 0;
   display: grid;
   place-items: center;
-  opacity: 0.62;
+  opacity: var(--motion-opacity, 0.62);
   pointer-events: none;
   filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.26)) saturate(0.95);
 }
 
 .hero-cond-bg.is-dragging {
-  opacity: 0.9;
+  opacity: var(--motion-opacity-drag, 0.9);
   cursor: grabbing;
   z-index: 5;
 }
@@ -6729,3 +6729,21 @@ button.stat-card:focus-visible {
 .ver-list button.is-current.is-selected { border-color: #2fbf6b; background: rgba(47,191,107,0.16); }
 .ver-install { width: 100%; margin-top: 12px; padding: 13px; border-radius: 12px; border: 0; background: #4da3ff; color: #06121f; font: inherit; font-weight: 700; cursor: pointer; }
 .ver-install:disabled { opacity: 0.5; }
+
+.settings-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-slider input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent, #4aa3ff);
+}
+
+.settings-slider span {
+  min-width: 42px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

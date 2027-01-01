@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { ArrowLeft, X } from 'lucide-react';
 import { compareVersions, fetchAppReleases, installAppRelease, isAndroidApp, pickerChoices, type AppRelease } from '../lib/appUpdate';
 import { usePopup } from '../lib/usePopup';
-import type { ThemePreference, UnitPreference } from '../lib/storage';
+import { applyMotionOpacity, loadMotionOpacity, saveMotionOpacity, type ThemePreference, type UnitPreference } from '../lib/storage';
 
 interface SettingsViewProps {
   theme: ThemePreference;
@@ -13,7 +13,7 @@ interface SettingsViewProps {
   onClose: () => void;
 }
 
-export const APP_VERSION = '2.3.15';
+export const APP_VERSION = '2.3.16';
 export const APP_RELEASE_DATE = 'December 30, 2026';
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
@@ -235,6 +235,7 @@ const CREDITS: Array<{ section: string; sources: CreditSource[] }> = [
 export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClose }: SettingsViewProps) {
   usePopup(true, onClose, 'input, select, textarea, a');
   const [visitors, setVisitors] = useState<number | null>(null);
+  const [motionOpacity, setMotionOpacity] = useState(() => loadMotionOpacity());
   const [updateNote, setUpdateNote] = useState('');
   const [updating, setUpdating] = useState(false);
   const [releases, setReleases] = useState<AppRelease[] | null>(null);
@@ -312,6 +313,28 @@ export function SettingsView({ theme, onThemeChange, units, onUnitsChange, onClo
                 {option.label}
               </button>
             ))}
+          </div>
+        </section>
+
+        <section className="panel settings-group">
+          <h2>Motion graphics</h2>
+          <p className="settings-desc">How bright the animated weather picture is on Now, in both the simple and detailed views.</p>
+          <div className="settings-slider">
+            <input
+              type="range"
+              min={10}
+              max={100}
+              step={1}
+              value={Math.round(motionOpacity * 100)}
+              aria-label="Motion graphics opacity"
+              onChange={(event) => {
+                const next = Number(event.target.value) / 100;
+                setMotionOpacity(next);
+                applyMotionOpacity(next);
+                saveMotionOpacity(next);
+              }}
+            />
+            <span>{Math.round(motionOpacity * 100)}%</span>
           </div>
         </section>
 

@@ -16,6 +16,7 @@ const KEYS = {
   recents: 'cirrus.recents.v1',
   popular: 'cirrus.popular.v1',
   timeFormat: 'cirrus.timeFormat.v1',
+  motionOpacity: 'cirrus.motionOpacity.v1',
   forecastCache: 'cirrus.cache.forecast.v1',
   windMode: 'cirrus.radar.windMode.v1',
   radarSource: 'cirrus.radar.source.v1',
@@ -238,4 +239,21 @@ export function loadAutoModel(): ModelId {
 
 export function saveAutoModel(model: ModelId): void {
   write(KEYS.autoModel, model);
+}
+
+/** Opacity of the animated weather graphic on Now (both simple and detailed views), 0.1 to 1. */
+export const DEFAULT_MOTION_OPACITY = 0.62;
+
+export function loadMotionOpacity(): number {
+  const v = Number(read<unknown>(KEYS.motionOpacity, DEFAULT_MOTION_OPACITY));
+  return Number.isFinite(v) ? Math.min(1, Math.max(0.1, v)) : DEFAULT_MOTION_OPACITY;
+}
+
+export function saveMotionOpacity(value: number): void {
+  write(KEYS.motionOpacity, value);
+}
+
+export function applyMotionOpacity(value: number): void {
+  document.documentElement.style.setProperty('--motion-opacity', String(value));
+  document.documentElement.style.setProperty('--motion-opacity-drag', String(Math.min(1, value * 1.45)));
 }
