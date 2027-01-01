@@ -63,6 +63,7 @@ public class WeatherRowsService extends RemoteViewsService {
             JSONArray day = hourly.getJSONArray("is_day");
             JSONArray prec = hourly.optJSONArray("precipitation");
             JSONArray wsp = hourly.optJSONArray("wind_speed_10m");
+            JSONArray snowH = hourly.optJSONArray("snowfall");
             String now = json.getJSONObject("current").getString("time").substring(0, 13);
             int start = 0;
             for (int i = 0; i < time.length(); i++) {
@@ -79,8 +80,9 @@ public class WeatherRowsService extends RemoteViewsService {
                 r.icon = WeatherRepo.emoji(code.isNull(i) ? 3 : code.getInt(i), day.isNull(i) || day.getInt(i) == 1);
                 int p = pop.isNull(i) ? 0 : pop.getInt(i);
                 double a = prec == null || prec.isNull(i) ? 0 : prec.getDouble(i);
-                r.pop = p >= 10 || a > 0 ? "💧 " + p + "%" + (a > 0 ? " · " + WeatherRepo.amount(context, a) : "") : "";
-                r.wind = wsp == null || wsp.isNull(i) ? "" : "💨 " + Math.round(wsp.getDouble(i));
+                String acc = WeatherRepo.accum(context, a, snowH == null || snowH.isNull(i) ? 0 : snowH.getDouble(i));
+                r.pop = p >= 10 || a > 0 ? "💧 " + p + "%" + (acc.isEmpty() ? "" : " · " + acc) : "";
+                r.wind = wsp == null || wsp.isNull(i) ? "" : WeatherRepo.windText(context, wsp.getDouble(i));
                 r.temp = WeatherRepo.temp(temp.getDouble(i));
                 rows.add(r);
             }
@@ -95,6 +97,7 @@ public class WeatherRowsService extends RemoteViewsService {
             JSONArray pop = daily.getJSONArray("precipitation_probability_max");
             JSONArray sum = daily.optJSONArray("precipitation_sum");
             JSONArray wmax = daily.optJSONArray("wind_speed_10m_max");
+            JSONArray snowD = daily.optJSONArray("snowfall_sum");
             SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
             SimpleDateFormat out = new SimpleDateFormat("EEE d", Locale.getDefault());
             int days = Math.min(14, time.length());
@@ -105,8 +108,9 @@ public class WeatherRowsService extends RemoteViewsService {
                 r.icon = WeatherRepo.emoji(code.isNull(i) ? 3 : code.getInt(i), true);
                 int p = pop.isNull(i) ? 0 : pop.getInt(i);
                 double a = sum == null || sum.isNull(i) ? 0 : sum.getDouble(i);
-                r.pop = p >= 10 || a > 0 ? "💧 " + p + "%" + (a > 0 ? " · " + WeatherRepo.amount(context, a) : "") : "";
-                r.wind = wmax == null || wmax.isNull(i) ? "" : "💨 " + Math.round(wmax.getDouble(i));
+                String acc = WeatherRepo.accum(context, a, snowD == null || snowD.isNull(i) ? 0 : snowD.getDouble(i));
+                r.pop = p >= 10 || a > 0 ? "💧 " + p + "%" + (acc.isEmpty() ? "" : " · " + acc) : "";
+                r.wind = wmax == null || wmax.isNull(i) ? "" : WeatherRepo.windText(context, wmax.getDouble(i));
                 r.temp = WeatherRepo.temp(hi.getDouble(i)) + " / " + WeatherRepo.temp(lo.getDouble(i));
                 rows.add(r);
             }
@@ -122,8 +126,7 @@ public class WeatherRowsService extends RemoteViewsService {
             Row r = rows.get(position);
             v.setTextViewText(R.id.r_label, r.label);
             v.setTextViewText(R.id.r_icon, r.icon);
-            v.setTextViewText(R.id.r_pop, r.pop);
-            v.setTextViewText(R.id.r_wind, r.wind);
+            v.setTextViewText(R.id.r_pop, r.wind.isEmpty() ? r.pop : r.pop.isEmpty() ? r.wind : r.wind + "\n" + r.pop);
             v.setTextViewText(R.id.r_temp, r.temp);
             v.setOnClickFillInIntent(R.id.r_root, new Intent());
             return v;

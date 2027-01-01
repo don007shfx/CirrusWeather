@@ -109,8 +109,8 @@ final class WeatherRepo {
     static String download(String lat, String lon, boolean imperial) {
         String url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
             + "&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m"
-            + "&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,wind_speed_10m,is_day"
-            + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max"
+            + "&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,snowfall,wind_speed_10m,is_day"
+            + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,snowfall_sum,wind_speed_10m_max"
             + "&forecast_days=14&timezone=auto"
             + (imperial ? "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch" : "");
         String body = get(url);
@@ -172,6 +172,18 @@ final class WeatherRepo {
 
     static String amount(Context c, double v) {
         return imperial(c) ? String.format(Locale.US, "%.2f in", v) : String.format(Locale.US, "%.1f mm", v);
+    }
+
+    /** Wind with its unit, e.g. "💨 12 km/h". */
+    static String windText(Context c, double v) {
+        return "💨 " + Math.round(v) + (imperial(c) ? " mph" : " km/h");
+    }
+
+    /** Snow if any fell (cm or in), otherwise rain (mm or in); empty when nothing fell. */
+    static String accum(Context c, double rain, double snow) {
+        if (snow > 0) return "❄️ " + String.format(Locale.US, "%.1f", snow) + (imperial(c) ? " in" : " cm");
+        if (rain > 0) return "🌧 " + amount(c, rain);
+        return "";
     }
 
     static String compass(double deg) {

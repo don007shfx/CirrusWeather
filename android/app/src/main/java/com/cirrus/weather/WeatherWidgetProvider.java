@@ -220,15 +220,17 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
                 icon = WeatherRepo.emoji(code, day);
                 boolean imp = WeatherRepo.imperial(context);
                 if (cur.has("wind_speed_10m")) {
-                    wind = "💨 " + Math.round(cur.getDouble("wind_speed_10m")) + (imp ? " mph " : " km/h ")
+                    wind = WeatherRepo.windText(context, cur.getDouble("wind_speed_10m")) + " "
                         + WeatherRepo.compass(cur.optDouble("wind_direction_10m", 0));
                 }
                 int pop = (int) Math.round(daily.optJSONArray("precipitation_probability_max") != null
                     ? daily.getJSONArray("precipitation_probability_max").optDouble(0, 0) : 0);
                 double amt = daily.optJSONArray("precipitation_sum") != null
                     ? daily.getJSONArray("precipitation_sum").optDouble(0, 0) : 0;
-                rain = "💧 " + pop + "% · " + (imp ? String.format(java.util.Locale.US, "%.2f in", amt)
-                    : String.format(java.util.Locale.US, "%.1f mm", amt));
+                double snow = daily.optJSONArray("snowfall_sum") != null
+                    ? daily.getJSONArray("snowfall_sum").optDouble(0, 0) : 0;
+                String acc = WeatherRepo.accum(context, amt, snow);
+                rain = "💧 " + pop + "%" + (acc.isEmpty() ? "" : " · " + acc);
             }
         } catch (Exception ignored) {
             // Keep the placeholder text.

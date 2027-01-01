@@ -73,6 +73,7 @@ final class WeatherColumns {
         JSONArray pop = d.getJSONArray("precipitation_probability_max");
         JSONArray sum = d.optJSONArray("precipitation_sum");
         JSONArray wmax = d.optJSONArray("wind_speed_10m_max");
+        JSONArray snowD = d.optJSONArray("snowfall_sum");
         SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         SimpleDateFormat out = new SimpleDateFormat("EEE", Locale.getDefault());
         int total = Math.min(14, time.length());
@@ -89,8 +90,8 @@ final class WeatherColumns {
                 WeatherRepo.emoji(code.isNull(k) ? 3 : code.getInt(k), true),
                 WeatherRepo.temp(hi.getDouble(k)), WeatherRepo.temp(lo.getDouble(k)),
                 p >= 10 || a > 0 ? "💧 " + p + "%" : "",
-                a > 0 ? WeatherRepo.amount(c, a) : "",
-                wmax == null || wmax.isNull(k) ? "" : "💨 " + Math.round(wmax.getDouble(k)), tall);
+                WeatherRepo.accum(c, a, snowD == null || snowD.isNull(k) ? 0 : snowD.getDouble(k)),
+                wmax == null || wmax.isNull(k) ? "" : WeatherRepo.windText(c, wmax.getDouble(k)), tall);
         }
         return total;
     }
@@ -104,6 +105,7 @@ final class WeatherColumns {
         JSONArray day = h.getJSONArray("is_day");
         JSONArray prec = h.optJSONArray("precipitation");
         JSONArray wsp = h.optJSONArray("wind_speed_10m");
+        JSONArray snowH = h.optJSONArray("snowfall");
         String now = json.getJSONObject("current").getString("time").substring(0, 13);
         int start = 0;
         for (int i = 0; i < time.length(); i++) {
@@ -133,8 +135,8 @@ final class WeatherColumns {
                 WeatherRepo.emoji(code.isNull(k) ? 3 : code.getInt(k), day.isNull(k) || day.getInt(k) == 1),
                 WeatherRepo.temp(temp.getDouble(k)), "",
                 p >= 10 || a > 0 ? "💧 " + p + "%" : "",
-                a > 0 ? WeatherRepo.amount(c, a) : "",
-                wsp == null || wsp.isNull(k) ? "" : "💨 " + Math.round(wsp.getDouble(k)), tall);
+                WeatherRepo.accum(c, a, snowH == null || snowH.isNull(k) ? 0 : snowH.getDouble(k)),
+                wsp == null || wsp.isNull(k) ? "" : WeatherRepo.windText(c, wsp.getDouble(k)), tall);
         }
         return total;
     }
