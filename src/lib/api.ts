@@ -140,6 +140,17 @@ interface RawForecast {
   error?: boolean;
 }
 
+// Label built from the real UTC offset, because the weather service's own
+// abbreviation can be stale (it said GMT-7 for Alberta, which is UTC-6 all year).
+function zoneLabel(zone: string | undefined, offsetSeconds: number): string {
+  const sign = offsetSeconds < 0 ? '-' : '+';
+  const abs = Math.abs(offsetSeconds);
+  const h = Math.floor(abs / 3600);
+  const m = Math.round((abs % 3600) / 60);
+  const utc = offsetSeconds === 0 ? 'UTC' : `UTC${sign}${h}${m ? ':' + String(m).padStart(2, '0') : ''}`;
+  return zone === 'America/Edmonton' && offsetSeconds === -21600 ? `AT (${utc})` : utc;
+}
+
 function toNumSeries(values: Array<number | string | null> | undefined): NumSeries {
   if (!Array.isArray(values)) return [];
   return values.map((value) => {
@@ -265,7 +276,7 @@ export async function fetchForecast(
     place,
     modelId,
     timezone: raw.timezone || 'UTC',
-    timezoneAbbr: (raw.timezone_abbreviation || 'UTC').replace(/^GMT/, 'UTC'),
+    timezoneAbbr: zoneLabel(raw.timezone, utcOffsetSeconds),
     utcOffsetSeconds,
     elevation: typeof raw.elevation === 'number' && Number.isFinite(raw.elevation) ? raw.elevation : null,
     hourly,
