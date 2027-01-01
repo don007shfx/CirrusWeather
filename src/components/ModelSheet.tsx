@@ -60,6 +60,20 @@ export function ModelSheet({ open, modelId, autoPick, placeName, latitude, longi
 
   if (!open) return null;
 
+  // Most Accurate Model stays on top; the rest are ranked by 24 h accuracy, then 7 day accuracy.
+  // Models without a score yet keep their original order at the bottom.
+  const rank = (id: ModelId, key: 'last24' | 'last7') => {
+    const v = accuracyByModel[id]?.[key];
+    return typeof v === 'number' ? v : -1;
+  };
+  const sortedModels = [
+    ...MODELS.filter((m) => m.id === 'current_accurate'),
+    ...MODELS.filter((m) => m.id !== 'current_accurate')
+      .map((m, i) => ({ m, i }))
+      .sort((a, b) => rank(b.m.id, 'last24') - rank(a.m.id, 'last24') || rank(b.m.id, 'last7') - rank(a.m.id, 'last7') || a.i - b.i)
+      .map((x) => x.m),
+  ];
+
   return (
     <div className="overlay model-overlay" role="dialog" aria-modal="true" aria-label="Choose forecast model">
       <div className="overlay-backdrop" onClick={onClose} />
@@ -82,7 +96,7 @@ export function ModelSheet({ open, modelId, autoPick, placeName, latitude, longi
         </div>
 
         <div className="model-list" role="radiogroup" aria-label="Forecast models">
-          {MODELS.map((model) => {
+          {sortedModels.map((model) => {
             const selected = model.id === modelId;
             const scored = model.id === 'current_accurate' ? autoPick : model.id;
             const accuracy = accuracyByModel[scored]?.last24;

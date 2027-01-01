@@ -6,7 +6,7 @@ export const AUTO_MODEL_INTERVAL_MS = 15 * 60 * 1000;
 
 /**
  * Scores every model with the same 24 h accuracy figure the model picker shows
- * (past-hour accuracy breaks ties) and returns the best one. Returns null if nothing could be
+ * (7-day accuracy breaks ties) and returns the best one. Returns null if nothing could be
  * scored, so the caller keeps its current model.
  */
 export async function pickMostAccurateModel(
@@ -20,13 +20,13 @@ export async function pickMostAccurateModel(
       acc: await fetchForecastAccuracy(latitude, longitude, model.id, signal),
     })),
   );
-  let best: { id: ModelId; hour: number; day: number } | null = null;
+  let best: { id: ModelId; week: number; day: number } | null = null;
   for (const { id, acc } of results) {
     if (!acc) continue;
     const day = acc.last24;
     if (typeof day !== 'number') continue;
-    const hour = acc.lastHour ?? 0;
-    if (!best || day > best.day || (day === best.day && hour > best.hour)) best = { id, hour, day };
+    const week = typeof acc.last7 === 'number' ? acc.last7 : -1;
+    if (!best || day > best.day || (day === best.day && week > best.week)) best = { id, week, day };
   }
   return best?.id ?? null;
 }
