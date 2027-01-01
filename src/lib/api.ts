@@ -148,7 +148,7 @@ function zoneLabel(zone: string | undefined, offsetSeconds: number): string {
   const h = Math.floor(abs / 3600);
   const m = Math.round((abs % 3600) / 60);
   const utc = offsetSeconds === 0 ? 'UTC' : `UTC${sign}${h}${m ? ':' + String(m).padStart(2, '0') : ''}`;
-  return zone === 'America/Edmonton' && offsetSeconds === -21600 ? `AT (${utc})` : utc;
+  return zone === 'America/Edmonton' || zone === 'America/Regina' ? 'UTC-6' : utc;
 }
 
 function toNumSeries(values: Array<number | string | null> | undefined): NumSeries {
@@ -275,7 +275,8 @@ export async function fetchForecast(
   return {
     place,
     modelId,
-    timezone: raw.timezone || 'UTC',
+    // Alberta is permanently UTC-6; Regina has the same rule and the device clock database knows it.
+    timezone: raw.timezone === 'America/Edmonton' ? 'America/Regina' : raw.timezone || 'UTC',
     timezoneAbbr: zoneLabel(raw.timezone, utcOffsetSeconds),
     utcOffsetSeconds,
     elevation: typeof raw.elevation === 'number' && Number.isFinite(raw.elevation) ? raw.elevation : null,
