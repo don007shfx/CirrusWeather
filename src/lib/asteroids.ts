@@ -28,6 +28,25 @@ export async function loadAsteroids(): Promise<Asteroid[]> {
       if (Date.now() - c.at < TTL && Array.isArray(c.list)) return c.list.filter((a) => a.epoch * 1000 > Date.now() - 3600_000);
     }
   } catch { /* ignore */ }
+  const stale = (): Asteroid[] | null => {
+    try {
+      const raw = window.localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      const c = JSON.parse(raw) as { list: Asteroid[] };
+      return Array.isArray(c.list) ? c.list.filter((a) => a.epoch * 1000 > Date.now() - 3600_000) : null;
+    } catch { return null; }
+  };
+  try {
+    return await fetchFresh();
+  } catch (e) {
+    // Limit reached or offline: show the last saved list without comment.
+    const old = stale();
+    if (old) return old;
+    throw e;
+  }
+}
+
+async function fetchFresh(): Promise<Asteroid[]> {
   const start = new Date(Date.now() - 86400_000);
   const end = new Date(start.getTime() + 7 * 86400_000);
   const res = await fetch(`https://api.nasa.gov/neo/rest/v1/feed?start_date=${ymd(start)}&end_date=${ymd(end)}&api_key=DEMO_KEY`);

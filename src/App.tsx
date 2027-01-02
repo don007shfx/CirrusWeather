@@ -359,7 +359,10 @@ export default function App() {
         if (current && current.place.id === place.id) {
           // Never replace a good forecast with an error screen: keep the last data.
           setPhase('ready');
-          setToast({ message: `Could not refresh. Showing the last update. ${message}`, tone: 'error' });
+          // A busy or rate-limited service is not worth a warning: just keep showing the last data.
+          if (!(err instanceof ApiError && err.status === 429)) {
+            setToast({ message: `Could not refresh. Showing the last update. ${message}`, tone: 'error' });
+          }
         } else {
           setError(message);
           setPhase('error');

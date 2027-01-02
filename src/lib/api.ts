@@ -212,7 +212,7 @@ export async function fetchForecast(
   }
 
   if (!response.ok || raw.error) {
-    throw new ApiError(raw.reason || `Forecast request failed (${response.status}).`, response.status);
+    throw new ApiError(response.status === 429 ? 'The forecast service is busy.' : raw.reason || `Forecast request failed (${response.status}).`, response.status);
   }
   if (!raw.hourly?.time || !raw.daily?.time || raw.hourly.time.length === 0) {
     throw new ApiError('No forecast data is available for this place and model.', response.status);
@@ -685,7 +685,7 @@ export async function fetchWindGrid(
   }
   if (!response.ok) {
     const reason = Array.isArray(payload) ? payload[0]?.reason : payload?.reason;
-    throw new ApiError(reason || 'Wind data is unavailable for this model.', response.status);
+    throw new ApiError(response.status === 429 ? 'Wind data is unavailable right now.' : reason || 'Wind data is unavailable for this model.', response.status);
   }
   const points = Array.isArray(payload) ? payload : [payload];
   if (points.length < cols * rows) {
