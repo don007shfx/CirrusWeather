@@ -19,7 +19,7 @@ export interface ForecastModel {
   code: string;
   name: string;
   agency: string;
-  coverage: 'Automatic' | 'Global' | 'Regional+';
+  coverage: 'Automatic' | 'Average' | 'Global' | 'Regional+';
   description: string;
   /** Accent colour used by the model badge. */
   tint: string;
@@ -38,10 +38,10 @@ export const MODELS: ForecastModel[] = [
   },
   {
     id: 'best_match',
-    code: 'AUTO',
-    name: 'Best match',
-    agency: 'Open-Meteo',
-    coverage: 'Automatic',
+    code: 'O-MET',
+    name: 'Open-Meteo',
+    agency: '',
+    coverage: 'Average',
     description: 'Blends the best high-resolution models for your location. A good default.',
     tint: '#ffc56e',
   },

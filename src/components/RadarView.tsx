@@ -1821,7 +1821,7 @@ export function RadarView({ data, model, units, refreshKey, timeFormat, onLocate
                 Lines drift with the wind at 10 m above ground; brighter, warmer lines mean stronger wind. Drag or zoom
                 the map to reload the field. Use the Satellite button for a daylight satellite view and zoom in for
                 closer detail. Press Wind radar again for the Windy.com map.
-                {windFallback && ` ${model.name} was unavailable here, so Best match is shown.`}
+                {windFallback && ` ${model.name} was unavailable here, so Open-Meteo is shown.`}
               </p>
             </>
           ) : (

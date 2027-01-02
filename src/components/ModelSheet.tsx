@@ -138,10 +138,10 @@ export function ModelSheet({ open, modelId, autoPick, placeName, latitude, longi
                     <strong>{model.name}</strong>
                     <i className="model-coverage">{model.coverage}</i>
                   </span>
-                  <small>{model.agency}</small>
+                  {model.agency && <small>{model.agency}</small>}
                   <span className="model-desc">
                     {model.description}
-                    {model.id === 'current_accurate' && ` Using ${MODELS.find((m) => m.id === autoPick)?.name ?? 'Best match'} now.`}
+                    {model.id === 'current_accurate' && ` Using ${MODELS.find((m) => m.id === autoPick)?.name ?? 'Open-Meteo'} now.`}
                   </span>
                 </span>
                 <span className={`radio-dot ${selected ? 'is-selected' : ''}`}>{selected && <Check size={13} strokeWidth={3} />}</span>

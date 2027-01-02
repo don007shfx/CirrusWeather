@@ -347,7 +347,7 @@ export default function App() {
         setPullRefreshing(false);
         if (effectiveModelId !== 'best_match' && err instanceof ApiError && err.status === 400) {
           setToast({
-            message: `${getModel(effectiveModelId).name} is not available for this place. Switched to Best match.`,
+            message: `${getModel(effectiveModelId).name} is not available for this place. Switched to Open-Meteo.`,
             tone: 'info',
           });
           if (modelId === 'current_accurate') setAutoPick('best_match');
