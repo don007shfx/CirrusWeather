@@ -348,6 +348,90 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
     }));
 }
 
+export interface NearbyPlaces {
+  /** What the search was matched to on the map, when that is known. */
+  target: { name: string; latitude: number; longitude: number } | null;
+  places: Place[];
+}
+
+function kmBetween(aLat: number, aLon: number, bLat: number, bLon: number): number {
+  const r = Math.PI / 180;
+  const dLat = (bLat - aLat) * r;
+  const dLon = (bLon - aLon) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * r) * Math.cos(bLat * r) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * For a real place the forecast geocoder does not list: find it on the map, then return the three
+ * closest named towns or cities. Forecasts work at any coordinates, so each option is usable.
+ */
+export async function findNearbyPlaces(query: string, signal?: AbortSignal): Promise<NearbyPlaces> {
+  const located = await fetch(
+    `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1&addressdetails=1&accept-language=en`,
+    { signal },
+  ).then((r) => (r.ok ? r.json() : [])).catch(() => []) as Array<{ lat: string; lon: string; display_name: string; name?: string; address?: Record<string, string> }>;
+  const hit = located[0];
+  const lat = hit ? Number(hit.lat) : NaN;
+  const lon = hit ? Number(hit.lon) : NaN;
+  if (!hit || !Number.isFinite(lat) || !Number.isFinite(lon)) return { target: null, places: [] };
+  const target = { name: hit.name || hit.display_name.split(',')[0], latitude: lat, longitude: lon };
+  const found: Place[] = [];
+  for (const radiusKm of [40, 120, 300]) {
+    const r = radiusKm * 1000;
+    const q = `[out:json][timeout:15];node["place"~"^(city|town|village)$"]["name"](around:${r},${lat.toFixed(3)},${lon.toFixed(3)});out 80;`;
+    try {
+      const res = await fetch('https://overpass-api.de/api/interpreter', {
+        method: 'POST',
+        body: `data=${encodeURIComponent(q)}`,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        signal,
+      });
+      if (!res.ok) break;
+      const json = (await res.json()) as { elements?: Array<{ id: number; lat: number; lon: number; tags?: { name?: string } }> };
+      const seen = new Set<string>();
+      const list = (json.elements ?? [])
+        .filter((e) => e.tags?.name && Number.isFinite(e.lat) && Number.isFinite(e.lon))
+        .map((e) => ({ e, d: kmBetween(lat, lon, e.lat, e.lon) }))
+        .sort((a, b) => a.d - b.d);
+      for (const { e } of list) {
+        const name = e.tags?.name as string;
+        if (seen.has(name)) continue;
+        seen.add(name);
+        found.push({
+          id: `near-${e.id}`,
+          name,
+          admin1: hit.address?.state || hit.address?.province || undefined,
+          country: hit.address?.country,
+          countryCode: hit.address?.country_code?.toUpperCase(),
+          latitude: e.lat,
+          longitude: e.lon,
+          source: 'search',
+        });
+        if (found.length === 3) break;
+      }
+      if (found.length >= 3) break;
+    } catch {
+      if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
+      break;
+    }
+  }
+  if (found.length === 0) {
+    // The map could not list towns: the searched spot itself still has a forecast.
+    found.push({
+      id: `near-${lat.toFixed(3)}-${lon.toFixed(3)}`,
+      name: target.name,
+      admin1: hit.address?.state || hit.address?.province || undefined,
+      country: hit.address?.country,
+      countryCode: hit.address?.country_code?.toUpperCase(),
+      latitude: lat,
+      longitude: lon,
+      source: 'search',
+    });
+  }
+  return { target, places: found };
+}
+
 interface ReverseGeocodeResponse {
   city?: string;
   locality?: string;

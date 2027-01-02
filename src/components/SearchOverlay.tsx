@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeft, ChevronRight, Clock3, LocateFixed, MapPin, Search, Trash2, X } from 'lucide-react';
-import { searchPlaces, type Place, type Units } from '../lib/api';
+import { findNearbyPlaces, searchPlaces, type NearbyPlaces, type Place, type Units } from '../lib/api';
 import {
   clearRecents,
   loadPopular,
@@ -65,6 +65,7 @@ export function SearchOverlay({ open, locating, units, onClose, onSelect, onUseC
   const [results, setResults] = useState<Place[]>([]);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'empty' | 'error'>('idle');
   const [error, setError] = useState('');
+  const [nearby, setNearby] = useState<NearbyPlaces | null>(null);
   const [recents, setRecents] = useState<Place[]>(() => loadRecents());
   const [popular, setPopular] = useState<Place[]>(() => storedPopular());
   const [temps, setTemps] = useState<Record<string, number | null>>({});
@@ -179,7 +180,16 @@ export function SearchOverlay({ open, locating, units, onClose, onSelect, onUseC
         const found = await searchPlaces(trimmed, controller.signal);
         if (controller.signal.aborted) return;
         setResults(found);
+        setNearby(null);
         setStatus(found.length ? 'ready' : 'empty');
+        if (!found.length) {
+          try {
+            const near = await findNearbyPlaces(trimmed, controller.signal);
+            if (!controller.signal.aborted) setNearby(near);
+          } catch {
+            // The plain "No places found" message stays.
+          }
+        }
       } catch (err) {
         if (controller.signal.aborted) return;
         setError(err instanceof Error ? err.message : 'Search failed. Please try again.');
@@ -490,7 +500,24 @@ export function SearchOverlay({ open, locating, units, onClose, onSelect, onUseC
                     <Search size={22} />
                   </span>
                   <strong>No places found</strong>
-                  <p>Check the spelling or try a nearby larger town.</p>
+                  <p>{nearby && nearby.places.length ? `Sorry, no forecast for “${trimmedQuery}”. Here ${nearby.places.length === 1 ? 'is the closest option' : `are the ${nearby.places.length} closest options`}:` : 'Check the spelling or try a nearby larger town.'}</p>
+                </div>
+              )}
+              {status === 'empty' && nearby && nearby.places.length > 0 && (
+                <div className="result-list" role="listbox" aria-label="Closest places">
+                  {nearby.places.map((place) => (
+                    <button className="place-row" key={place.id} role="option" aria-selected="false" onClick={() => choose(place)}>
+                      <span className="place-icon">
+                        <MapPin size={17} />
+                      </span>
+                      <span className="place-text">
+                        <strong>{place.name}</strong>
+                        <small>{placeSubtitle(place) || 'Location'}</small>
+                      </span>
+                      {place.countryCode && <span className="country-badge">{place.countryCode}</span>}
+                      <ChevronRight size={17} className="place-chevron" />
+                    </button>
+                  ))}
                 </div>
               )}
               {status === 'error' && (
