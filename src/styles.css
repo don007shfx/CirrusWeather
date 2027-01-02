@@ -6747,3 +6747,33 @@ button.stat-card:focus-visible {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+.nearby-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding-top: 4px;
+}
+.nearby-options { order: 1; }
+.nearby-note {
+  order: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: 2px;
+  padding-top: 10px;
+  max-width: 42vw;
+  font-size: 0.95rem;
+}
+.nearby-note-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nearby-note span { opacity: 0.85; }
+
+.search-body:has(.nearby-grid) { gap: 0; padding-top: 6px; }
+.nearby-grid { padding-top: 0; }
+.nearby-note { padding-top: 0; }

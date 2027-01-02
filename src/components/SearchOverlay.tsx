@@ -458,7 +458,7 @@ export function SearchOverlay({ open, locating, units, onClose, onSelect, onUseC
         </div>
 
         <div className="search-body">
-          <button className="current-location-card" onClick={useCurrent} disabled={busyLocating}>
+          {trimmedQuery.length < 2 && (<button className="current-location-card" onClick={useCurrent} disabled={busyLocating}>
             <span className="current-location-icon">
               <LocateFixed size={20} />
             </span>
@@ -467,7 +467,7 @@ export function SearchOverlay({ open, locating, units, onClose, onSelect, onUseC
               <small>Reads your device location and shows the weather there</small>
             </span>
             {busyLocating ? <span className="spinner" aria-label="Finding your location" /> : <ChevronRight size={18} />}
-          </button>
+          </button>)}
 
           {trimmedQuery.length >= 2 ? (
             <>
@@ -494,32 +494,37 @@ export function SearchOverlay({ open, locating, units, onClose, onSelect, onUseC
                   <p>Searching for “{trimmedQuery}”…</p>
                 </div>
               )}
-              {status === 'empty' && (
+              {status === 'empty' && nearby && nearby.places.length > 0 ? (
+                <div className="nearby-grid">
+                  <div className="result-list nearby-options" role="listbox" aria-label="Closest places">
+                    {nearby.places.map((place) => (
+                      <button className="place-row" key={place.id} role="option" aria-selected="false" onClick={() => choose(place)}>
+                        <span className="place-text">
+                          <strong>{place.name}</strong>
+                          <small>{placeSubtitle(place) || 'Location'}</small>
+                        </span>
+                        <ChevronRight size={17} className="place-chevron" />
+                      </button>
+                    ))}
+                  </div>
+                  <div className="nearby-note">
+                    <div className="nearby-note-title">
+                      <strong>No places found</strong>
+                      <Search size={18} />
+                    </div>
+                    <span>Pick the closest</span>
+                    <span>{nearby.places.length === 1 ? 'option' : 'options'}</span>
+                  </div>
+                </div>
+              ) : status === 'empty' ? (
                 <div className="search-state">
                   <span className="state-icon">
                     <Search size={22} />
                   </span>
                   <strong>No places found</strong>
-                  <p>{nearby && nearby.places.length ? `Sorry, no forecast for “${trimmedQuery}”. Here ${nearby.places.length === 1 ? 'is the closest option' : `are the ${nearby.places.length} closest options`}:` : 'Check the spelling or try a nearby larger town.'}</p>
+                  <p>Check the spelling or try a nearby larger town.</p>
                 </div>
-              )}
-              {status === 'empty' && nearby && nearby.places.length > 0 && (
-                <div className="result-list" role="listbox" aria-label="Closest places">
-                  {nearby.places.map((place) => (
-                    <button className="place-row" key={place.id} role="option" aria-selected="false" onClick={() => choose(place)}>
-                      <span className="place-icon">
-                        <MapPin size={17} />
-                      </span>
-                      <span className="place-text">
-                        <strong>{place.name}</strong>
-                        <small>{placeSubtitle(place) || 'Location'}</small>
-                      </span>
-                      {place.countryCode && <span className="country-badge">{place.countryCode}</span>}
-                      <ChevronRight size={17} className="place-chevron" />
-                    </button>
-                  ))}
-                </div>
-              )}
+              ) : null}
               {status === 'error' && (
                 <div className="search-state">
                   <strong>Search is unavailable</strong>
