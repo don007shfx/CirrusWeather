@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeft, ChevronRight, Clock3, LocateFixed, MapPin, Search, Trash2, X } from 'lucide-react';
-import { findNearbyPlaces, searchPlaces, type NearbyPlaces, type Place, type Units } from '../lib/api';
+import { findNearbyPlaces, kmBetween, searchPlaces, type NearbyPlaces, type Place, type Units } from '../lib/api';
 import {
   clearRecents,
   loadPopular,
@@ -495,25 +495,31 @@ export function SearchOverlay({ open, locating, units, onClose, onSelect, onUseC
                 </div>
               )}
               {status === 'empty' && nearby && nearby.places.length > 0 ? (
-                <div className="nearby-grid">
-                  <div className="result-list nearby-options" role="listbox" aria-label="Closest places">
-                    {nearby.places.map((place) => (
-                      <button className="place-row" key={place.id} role="option" aria-selected="false" onClick={() => choose(place)}>
-                        <span className="place-text">
-                          <strong>{place.name}</strong>
-                          <small>{placeSubtitle(place) || 'Location'}</small>
-                        </span>
-                        <ChevronRight size={17} className="place-chevron" />
-                      </button>
-                    ))}
+                <div className="nearby-block">
+                  <div className="nearby-head">
+                    <Search size={26} />
+                    <strong>No Forecast at this location</strong>
+                    <span>These are the closest options</span>
                   </div>
-                  <div className="nearby-note">
-                    <div className="nearby-note-title">
-                      <strong>No places found</strong>
-                      <Search size={18} />
-                    </div>
-                    <span>Pick the closest</span>
-                    <span>{nearby.places.length === 1 ? 'option' : 'options'}</span>
+                  <div className="result-list" role="listbox" aria-label="Closest places">
+                    {nearby.places.map((place) => {
+                      const km = nearby.target ? kmBetween(nearby.target.latitude, nearby.target.longitude, place.latitude, place.longitude) : null;
+                      const dist = km === null ? '' : units === 'imperial' ? `${Math.max(1, Math.round(km * 0.621371))} mi` : `${Math.max(1, Math.round(km))} km`;
+                      return (
+                        <button className="place-row" key={place.id} role="option" aria-selected="false" onClick={() => choose(place)}>
+                          <span className="place-icon">
+                            <MapPin size={17} />
+                          </span>
+                          <span className="place-text">
+                            <strong>{place.name}</strong>
+                            <small>{placeSubtitle(place) || 'Location'}</small>
+                          </span>
+                          {dist && <span className="nearby-dist">{dist} away</span>}
+                          {place.countryCode && <span className="country-badge">{place.countryCode}</span>}
+                          <ChevronRight size={17} className="place-chevron" />
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ) : status === 'empty' ? (

@@ -6777,3 +6777,8 @@ button.stat-card:focus-visible {
 .search-body:has(.nearby-grid) { gap: 0; padding-top: 6px; }
 .nearby-grid { padding-top: 0; }
 .nearby-note { padding-top: 0; }
+
+.nearby-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 6px 0 10px; }
+.nearby-head span { opacity: 0.85; }
+.nearby-dist { font-size: 0.75rem; opacity: 0.8; white-space: nowrap; }
+.search-body:has(.nearby-block) { gap: 0; padding-top: 6px; }

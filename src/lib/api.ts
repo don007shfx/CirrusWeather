@@ -354,7 +354,7 @@ export interface NearbyPlaces {
   places: Place[];
 }
 
-function kmBetween(aLat: number, aLon: number, bLat: number, bLon: number): number {
+export function kmBetween(aLat: number, aLon: number, bLat: number, bLon: number): number {
   const r = Math.PI / 180;
   const dLat = (bLat - aLat) * r;
   const dLon = (bLon - aLon) * r;
